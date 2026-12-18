@@ -1,9 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
-import MikaThinkingIndicator from './ThinkingIndicator';
+import { ChevronDown, Sparkles } from 'lucide-react';
 import { parseReasoningContent } from './bubble/messageParsers';
 
 export { parseReasoningContent };
+
+export function formatThinkingDuration(totalSeconds) {
+  const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  if (sec < 60) return `${sec}s`;
+  if (sec < 3600) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return s === 0 ? `${m}m` : `${m}m ${s}s`;
+  }
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return `${h}h ${m}m`;
+}
 
 export default function ThinkingAccordion({ thinking = '', isLive = false }) {
   const [expanded, setExpanded] = useState(Boolean(isLive));
@@ -35,32 +47,35 @@ export default function ThinkingAccordion({ thinking = '', isLive = false }) {
 
   if (!thinking && !isLive) return null;
 
-  const durationLabel = elapsedSec > 0 ? `${elapsedSec}s` : 'a moment';
+  const durationLabel = elapsedSec > 0 ? formatThinkingDuration(elapsedSec) : 'a moment';
 
   return (
-    <div className="mb-3">
+    <div className="mb-2">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
         aria-expanded={expanded}
-        className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-[var(--mika-surface)] border border-[var(--mika-border)] text-[var(--mika-text-muted)] hover:text-[var(--mika-text)] transition-colors cursor-pointer"
+        className="py-0.5 px-1 -ml-1 rounded-md inline-flex items-center gap-1.5 text-[12.5px] font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60 transition-colors cursor-pointer"
       >
-        {isLive ? (
-          <>
-            <MikaThinkingIndicator size={16} />
-            {elapsedSec > 0 && <span>{elapsedSec}s</span>}
-          </>
-        ) : (
-          <span>Thought for {durationLabel}</span>
-        )}
+        <Sparkles
+          className={`w-3.5 h-3.5 shrink-0 ${
+            isLive ? 'text-emerald-500 animate-pulse' : 'text-zinc-400 dark:text-zinc-500'
+          }`}
+        />
+        <span>
+          {isLive
+            ? elapsedSec > 0
+              ? `Thinking · ${formatThinkingDuration(elapsedSec)}`
+              : 'Thinking…'
+            : `Thought for ${durationLabel}`}
+        </span>
         <ChevronDown
-          size={13}
-          className={`transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
+          className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
         />
       </button>
 
       {expanded && (
-        <div className="mt-2 border-l-2 border-[var(--mika-border)] pl-3 text-[12.5px] leading-relaxed text-[var(--mika-text-muted)] whitespace-pre-wrap break-words max-h-56 overflow-y-auto composer-scrollbar">
+        <div className="mt-1.5 ml-1.5 pl-3 border-l-2 border-zinc-200 dark:border-zinc-700/80 max-h-60 overflow-y-auto text-[12px] leading-relaxed text-zinc-500 dark:text-zinc-400 whitespace-pre-wrap break-words composer-scrollbar">
           {thinking || (isLive ? 'Reasoning...' : '')}
         </div>
       )}
