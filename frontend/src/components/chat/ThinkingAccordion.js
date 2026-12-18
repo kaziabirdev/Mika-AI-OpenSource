@@ -48,7 +48,7 @@ export default function ThinkingAccordion({ thinking = '', isLive = false }) {
         {isLive ? (
           <>
             <MikaThinkingIndicator size={16} />
-            <span>Thinking... {elapsedSec > 0 ? `${elapsedSec}s` : ''}</span>
+            {elapsedSec > 0 && <span>{elapsedSec}s</span>}
           </>
         ) : (
           <span>Thought for {durationLabel}</span>

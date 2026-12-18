@@ -292,6 +292,19 @@ export default function useChatStream({
       if (done) break; 
       let chunk = decoder.decode(value, { stream: true }); 
       if (chunk) {
+        // Extract and strip all <!--MIKA_STATUS:...--> and <!--MIKA_STREAM_START--> control markers
+        if (chunk.includes("<!--MIKA_STATUS:") || chunk.includes("<!--MIKA_STREAM_START-->")) {
+          const statusMatches = [...chunk.matchAll(/<!--MIKA_STATUS:([\s\S]*?)-->/g)];
+          if (statusMatches.length > 0) {
+            const latestStatus = statusMatches[statusMatches.length - 1][1].trim();
+            if (latestStatus && latestStatus !== 'SYNTHESIZING') {
+              activeStatusTextRef.current = latestStatus;
+              setLoadingText(latestStatus);
+            }
+          }
+          chunk = chunk.replace(/<!--MIKA_(?:STATUS:[\s\S]*?|STREAM_START)-->\n?/g, "");
+          if (!chunk) continue;
+        }
         // Long-Term Memory recalled/updated SSE marker
         let memoryMetaUpdated = false;
         if (chunk.includes("<!--MIKA_MEMORY:") || chunk.includes("event: memory")) {

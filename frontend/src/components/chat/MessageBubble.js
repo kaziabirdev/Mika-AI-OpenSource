@@ -110,7 +110,9 @@ export default function MessageBubble({
     () => parseToolCards(msg.content || msg.text || ''),
     [msg.content, msg.text]
   );
-  const messageText = textWithoutToolCards;
+  const messageText = textWithoutToolCards
+    .replace(/<!--MIKA_(?:STATUS:[\s\S]*?|STREAM_START)-->\n?/g, '')
+    .replace(/^\s+/, '');
 
   const parsedThink = useMemo(() => {
     if (isUser) {
