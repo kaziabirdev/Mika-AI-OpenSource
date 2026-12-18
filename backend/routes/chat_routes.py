@@ -678,28 +678,6 @@ def chat():
                 "modelId": selected_model
             }), 404
 
-        # Pre-flight verify local LLM in RAM
-        try:
-            active_llm, load_err = get_or_load_llm(selected_model)
-            if active_llm is None or load_err:
-                state_svc.is_processing = False
-                err_msg = load_err or f"Failed to load weights for '{display_name}' into RAM."
-                print(f"❌ LLM Pre-flight Load Error: {err_msg}")
-                return jsonify({
-                    "error": err_msg,
-                    "modelId": selected_model
-                }), 500
-        except MemoryError as me:
-            state_svc.is_processing = False
-            err_msg = f"Insufficient system RAM to allocate weights for '{display_name}' ({me}). Please close background apps or switch to a Cloud model."
-            print(f"❌ MemoryError in /api/chat pre-flight: {err_msg}")
-            return jsonify({"error": err_msg, "modelId": selected_model}), 500
-        except (Exception, BaseException) as e:
-            state_svc.is_processing = False
-            err_msg = f"Failed to load model '{display_name}': {str(e)}"
-            print(f"❌ Exception in /api/chat pre-flight: {err_msg}")
-            return jsonify({"error": err_msg, "modelId": selected_model}), 500
-
         def generate():
             active_llm = None
             try:

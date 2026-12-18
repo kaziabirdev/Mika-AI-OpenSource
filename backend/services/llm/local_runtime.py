@@ -25,7 +25,7 @@ from services.llm.storage_settings import get_models_dir
 CURRENT_LOADED_MODEL_ID = None
 CURRENT_LOADED_MODEL_PATH = None
 llm_instance = None
-llm_lock = threading.Lock()
+llm_lock = threading.RLock()
 llm_inference_lock = threading.Lock()
 
 active_llm_downloads = {}
