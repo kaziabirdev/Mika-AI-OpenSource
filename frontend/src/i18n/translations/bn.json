@@ -1,0 +1,129 @@
+{
+  "common": {
+    "appName": "মিকা এআই",
+    "new_chat": "নতুন চ্যাট",
+    "settings": "সেটিংস",
+    "close": "বন্ধ করুন",
+    "cancel": "বাতিল",
+    "save": "সংরক্ষণ",
+    "delete": "মুছে ফেলুন",
+    "ready": "প্রস্তুত",
+    "active": "সক্রিয়",
+    "loaded": "লোড সম্পন্ন",
+    "loading": "লোড হচ্ছে...",
+    "dismiss": "বাতিল করুন",
+    "details": "বিস্তারিত",
+    "search": "অনুসন্ধান",
+    "version": "সংস্করণ"
+  },
+  "sidebar": {
+    "new_chat": "নতুন চ্যাট",
+    "search_chats": "চ্যাট খুঁজুন...",
+    "pinned": "পিন করা",
+    "today": "আজ",
+    "yesterday": "গতকাল",
+    "previous_7_days": "গত ৭ দিন",
+    "older": "পুরানো",
+    "support_mika": "মিকা এআই-কে সহায়তা করুন",
+    "personal_account": "ব্যক্তিগত অ্যাকাউন্ট",
+    "delete_chat_title": "চ্যাট মুছবেন?",
+    "delete_chat_desc": "আপনি কি নিশ্চিত যে এই চ্যাটটি মুছে ফেলতে চান? এটি আর পুনরুদ্ধার করা যাবে না।"
+  },
+  "chat": {
+    "welcome_title": "আমি আপনাকে কীভাবে সাহায্য করতে পারি?",
+    "welcome_subtitle": "জিজ্ঞাসা করুন, তৈরি করুন, অনুসন্ধান বা বিশ্লেষণ করুন — সবকিছু এক জায়গায়।",
+    "feature_image_title": "ছবি তৈরি করুন",
+    "feature_image_desc": "ভিজ্যুয়াল তৈরি করুন",
+    "feature_research_title": "গভীর অনুসন্ধান",
+    "feature_research_desc": "ওয়েবে তথ্য খুঁজুন",
+    "feature_file_title": "ফাইল বিশ্লেষণ",
+    "feature_file_desc": "নথি বিশ্লেষণ করুন",
+    "feature_video_title": "ভিডিও তৈরি করুন",
+    "feature_video_desc": "ছোট এআই ক্লিপ",
+    "feature_voice_title": "ভয়েস চ্যাট",
+    "feature_voice_desc": "মিকার সাথে কথা বলুন",
+    "placeholder_default": "মিকাকে যেকোনো কিছু জিজ্ঞাসা করুন...",
+    "placeholder_image": "যে ছবিটি তৈরি করতে চান তা বর্ণনা করুন...",
+    "placeholder_video": "ভিডিও ক্লিপটি বর্ণনা করুন...",
+    "placeholder_file": "এই ফাইলটি সম্পর্কে প্রশ্ন জিজ্ঞাসা করুন...",
+    "placeholder_research": "ওয়েব অনুসন্ধান করতে প্রশ্ন লিখুন...",
+    "placeholder_loading": "মডেল ওয়েট র‍্যামে লোড হচ্ছে... অনুগ্রহ করে অপেক্ষা করুন",
+    "thinking": "ভাবছে...",
+    "search_on": "অনুসন্ধান চালু",
+    "search_off": "অনুসন্ধান",
+    "attach_file": "ফাইল বা ছবি যুক্ত করুন",
+    "voice_to_text": "মাইক্রোফোন দিয়ে বলুন",
+    "listening": "শুনছি...",
+    "send": "বার্তা পাঠান",
+    "stop": "উৎপাদন থামান"
+  },
+  "settings": {
+    "title": "সেটিংস",
+    "tabs": {
+      "appearance": "চেহারা",
+      "models": "মডেল",
+      "voice": "ভয়েস",
+      "data": "ডেটা",
+      "api_keys": "এপিআই কি",
+      "profile": "প্রোফাইল",
+      "about": "সম্পর্কে"
+    },
+    "appearance": {
+      "theme": "থিম",
+      "theme_light": "লাইট",
+      "theme_dark": "ডার্ক",
+      "theme_system": "সিস্টেম",
+      "language": "ভাষা",
+      "language_desc": "অ্যাপ্লিকেশনের জন্য আপনার পছন্দের ভাষা নির্বাচন করুন।",
+      "wallpaper": "ওয়ালপেপার",
+      "wallpaper_desc": "আপনার চ্যাট ওয়ার্কস্পেসের জন্য নির্বাচিত ব্যাকড্রপ।",
+      "wallpaper_none": "কিছুই না",
+      "show_more": "আরও…",
+      "show_less": "কম দেখান",
+      "mascot": "ম্যাসকট",
+      "mascot_title": "অ্যানিমেটেড স্ক্রিন ম্যাসকট",
+      "mascot_desc": "চতুর সঙ্গী যা টাইপিং এবং মাউস নড়াচড়ায় সাড়া দেয়।"
+    },
+    "models": {
+      "default_model": "ডিফল্ট মডেল",
+      "default_model_desc": "মিকা অ্যাপ চালু হওয়ার সাথে সাথে যে ডিফল্ট এআই মডেলটি স্বয়ংক্রিয়ভাবে সক্রিয় হয়।",
+      "temperature": "টেম্পারেচার",
+      "temperature_precise": "নির্ভুল",
+      "temperature_balanced": "ভারসাম্যপূর্ণ",
+      "temperature_creative": "সৃজনশীল",
+      "system_prompt": "সিস্টেম প্রম্পট",
+      "custom_instructions": "কাস্টম নির্দেশনা",
+      "instructions_desc": "উন্নত উত্তরের জন্য আপনি মিকাকে নিজের সম্পর্কে কী জানাতে চান?",
+      "instructions_placeholder": "যেমন: আমি একজন সফটওয়্যার প্রকৌশলী, স্পষ্ট সংক্ষিপ্ত কোড পছন্দ করি।",
+      "presets": "প্রিসেটসমূহ"
+    },
+    "voice": {
+      "speaking_rate": "কথা বলার গতি",
+      "voice_pitch": "ভয়েস পিচ",
+      "accent_and_voice": "ভয়েস অ্যাকসেন্ট ও মডেল",
+      "test_voice": "ভয়েস পরীক্ষা করুন",
+      "speech_autosend": "ভয়েস ইনপুট অটো-সেন্ড",
+      "speech_autosend_desc": "কথা থামলে বার্তাটি স্বয়ংক্রিয়ভাবে পাঠানো হবে।"
+    },
+    "data": {
+      "clear_all_chats": "সমস্ত চ্যাট মুছুন",
+      "clear_all_chats_desc": "স্থায়ীভাবে সমস্ত চ্যাট কথোপকথন এবং ইতিহাস মুছে ফেলুন।",
+      "clear_chats_btn": "চ্যাট মুছুন",
+      "reset_all_settings": "সব সেটিংস রিসেট করুন",
+      "reset_all_settings_desc": "থিম, ওয়ালপেপার, টেম্পারেচার এবং নির্দেশনা ডিফল্ট মানে ফিরিয়ে আনুন।",
+      "reset_settings_btn": "সেটিংস রিসেট করুন"
+    },
+    "profile": {
+      "display_name": "প্রদর্শনের নাম",
+      "profile_picture": "প্রোফাইল ছবি",
+      "change_photo": "ছবি পরিবর্তন",
+      "remove_photo": "ছবি সরান"
+    },
+    "about": {
+      "version": "সংস্করণ",
+      "check_updates": "আপডেট পরীক্ষা করুন",
+      "developer": "কাজী আবির দ্বারা তৈরি",
+      "coffee_btn": "কফি কিনে দিন"
+    }
+  }
+}

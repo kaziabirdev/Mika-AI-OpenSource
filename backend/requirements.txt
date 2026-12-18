@@ -1,0 +1,30 @@
+# Core Web & API
+flask>=3.0.0
+flask-cors>=4.0.0
+requests>=2.31.0
+
+# System & Document Utilities
+psutil>=5.9.0
+PyPDF2>=3.0.0
+ddgs>=7.0.0
+huggingface-hub>=0.25.0
+
+# Media Processing
+pillow>=10.2.0
+imageio>=2.34.0
+imageio-ffmpeg>=0.4.9
+
+# AI & Inference Engines (Cross-Platform CPU / CUDA)
+torch>=2.2.0
+diffusers>=0.29.0
+transformers>=4.41.0
+accelerate>=0.30.0
+safetensors>=0.4.3
+llama-cpp-python>=0.2.90
+
+# Windows-specific optional runtime helpers
+pywin32>=306; sys_platform == "win32"
+
+# Dedicated Desktop App Shell
+pywebview>=5.0.0
+pythonnet>=3.0.3; sys_platform == "win32"

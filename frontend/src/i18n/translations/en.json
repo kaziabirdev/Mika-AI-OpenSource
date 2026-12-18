@@ -1,0 +1,129 @@
+{
+  "common": {
+    "appName": "Mika AI",
+    "new_chat": "New chat",
+    "settings": "Settings",
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "ready": "Ready",
+    "active": "Active",
+    "loaded": "Loaded",
+    "loading": "Loading...",
+    "dismiss": "Dismiss",
+    "details": "Details",
+    "search": "Search",
+    "version": "Version"
+  },
+  "sidebar": {
+    "new_chat": "New chat",
+    "search_chats": "Search chats...",
+    "pinned": "Pinned",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "previous_7_days": "Previous 7 Days",
+    "older": "Older",
+    "support_mika": "Support Mika AI",
+    "personal_account": "Personal account",
+    "delete_chat_title": "Delete Chat?",
+    "delete_chat_desc": "Are you sure you want to delete this chat? This action cannot be undone."
+  },
+  "chat": {
+    "welcome_title": "What can I help you with?",
+    "welcome_subtitle": "Ask, create, research, or analyze — all in one place.",
+    "feature_image_title": "Generate image",
+    "feature_image_desc": "Create visuals",
+    "feature_research_title": "Deep research",
+    "feature_research_desc": "Search the web",
+    "feature_file_title": "Analyze file",
+    "feature_file_desc": "Read documents",
+    "feature_video_title": "Generate video",
+    "feature_video_desc": "Short AI clips",
+    "feature_voice_title": "Voice chat",
+    "feature_voice_desc": "Talk to Mika",
+    "placeholder_default": "Ask Mika anything...",
+    "placeholder_image": "Describe the image you want to generate...",
+    "placeholder_video": "Describe the video clip...",
+    "placeholder_file": "Ask questions about this file...",
+    "placeholder_research": "Ask anything to research the web...",
+    "placeholder_loading": "Loading model weights into RAM... please wait",
+    "thinking": "Thinking...",
+    "search_on": "Search ON",
+    "search_off": "Search",
+    "attach_file": "Attach file or image",
+    "voice_to_text": "Dictate with microphone",
+    "listening": "Listening...",
+    "send": "Send message",
+    "stop": "Stop generating"
+  },
+  "settings": {
+    "title": "Settings",
+    "tabs": {
+      "appearance": "Appearance",
+      "models": "Models",
+      "voice": "Voice",
+      "data": "Data",
+      "api_keys": "API keys",
+      "profile": "Profile",
+      "about": "About"
+    },
+    "appearance": {
+      "theme": "THEME",
+      "theme_light": "Light",
+      "theme_dark": "Dark",
+      "theme_system": "System",
+      "language": "LANGUAGE",
+      "language_desc": "Select your preferred application language.",
+      "wallpaper": "WALLPAPER",
+      "wallpaper_desc": "Curated backdrops for your chat workspace.",
+      "wallpaper_none": "None",
+      "show_more": "More…",
+      "show_less": "Show less",
+      "mascot": "MASCOT",
+      "mascot_title": "Animated Screen Mascot",
+      "mascot_desc": "Playful companion that reacts to typing and mouse movements."
+    },
+    "models": {
+      "default_model": "DEFAULT MODEL",
+      "default_model_desc": "The default AI model Mika automatically loads and activates when the app starts.",
+      "temperature": "TEMPERATURE",
+      "temperature_precise": "Precise",
+      "temperature_balanced": "Balanced",
+      "temperature_creative": "Creative",
+      "system_prompt": "SYSTEM PROMPT",
+      "custom_instructions": "Custom Instructions",
+      "instructions_desc": "What would you like Mika to know about you to provide better responses?",
+      "instructions_placeholder": "E.g. I am a software engineer, prefer concise code explanations, and like functional programming.",
+      "presets": "Presets"
+    },
+    "voice": {
+      "speaking_rate": "Speaking Rate (Speed)",
+      "voice_pitch": "Voice Pitch",
+      "accent_and_voice": "Voice Accent & Model",
+      "test_voice": "Test Voice",
+      "speech_autosend": "Voice Input Auto-Send",
+      "speech_autosend_desc": "Automatically submit message when speech pauses."
+    },
+    "data": {
+      "clear_all_chats": "Clear All Chats",
+      "clear_all_chats_desc": "Permanently erase all chat conversations and history.",
+      "clear_chats_btn": "Clear Chats",
+      "reset_all_settings": "Reset All Settings",
+      "reset_all_settings_desc": "Reset theme, wallpaper, temperature, instructions to default values.",
+      "reset_settings_btn": "Reset Settings"
+    },
+    "profile": {
+      "display_name": "Display Name",
+      "profile_picture": "Profile Picture",
+      "change_photo": "Change photo",
+      "remove_photo": "Remove photo"
+    },
+    "about": {
+      "version": "Version",
+      "check_updates": "Check for Updates",
+      "developer": "Created by Kazi Abir",
+      "coffee_btn": "Buy me a coffee"
+    }
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "common": {
+    "appName": "Mika AI",
+    "new_chat": "新しいチャット",
+    "settings": "設定",
+    "close": "閉じる",
+    "cancel": "キャンセル",
+    "save": "保存",
+    "delete": "削除",
+    "ready": "準備完了",
+    "active": "アクティブ",
+    "loaded": "ロード済み",
+    "loading": "読み込み中...",
+    "dismiss": "閉じる",
+    "details": "詳細",
+    "search": "検索",
+    "version": "バージョン"
+  },
+  "sidebar": {
+    "new_chat": "新しいチャット",
+    "search_chats": "チャットを検索...",
+    "pinned": "ピン留め",
+    "today": "今日",
+    "yesterday": "昨日",
+    "previous_7_days": "過去7日間",
+    "older": "それ以前",
+    "support_mika": "Mika AIを支援",
+    "personal_account": "個人アカウント",
+    "delete_chat_title": "チャットを削除しますか？",
+    "delete_chat_desc": "このチャット履歴を完全に削除してもよろしいですか？この操作は元に戻せません。"
+  },
+  "chat": {
+    "welcome_title": "何かお手伝いできますか？",
+    "welcome_subtitle": "質問、作成、リサーチ、分析 — すべてを1か所で。",
+    "feature_image_title": "画像生成",
+    "feature_image_desc": "ビジュアル作成",
+    "feature_research_title": "ディープリサーチ",
+    "feature_research_desc": "ウェブを検索",
+    "feature_file_title": "ファイル分析",
+    "feature_file_desc": "ドキュメント読解",
+    "feature_video_title": "動画生成",
+    "feature_video_desc": "短いAI動画",
+    "feature_voice_title": "ボイスチャット",
+    "feature_voice_desc": "Mikaと話す",
+    "placeholder_default": "Mikaに何でも質問してください...",
+    "placeholder_image": "生成したい画像を説明してください...",
+    "placeholder_video": "動画クリップを説明してください...",
+    "placeholder_file": "このファイルについて質問してください...",
+    "placeholder_research": "ウェブ検索する内容を入力してください...",
+    "placeholder_loading": "モデル重みをRAMに読み込み中... お待ちください",
+    "thinking": "思考中...",
+    "search_on": "検索 ON",
+    "search_off": "検索",
+    "attach_file": "ファイルまたは画像を添付",
+    "voice_to_text": "マイクで音声入力",
+    "listening": "聞き取り中...",
+    "send": "メッセージ送信",
+    "stop": "生成停止"
+  },
+  "settings": {
+    "title": "設定",
+    "tabs": {
+      "appearance": "外観",
+      "models": "モデル",
+      "voice": "音声",
+      "data": "データ",
+      "api_keys": "APIキー",
+      "profile": "プロフィール",
+      "about": "情報"
+    },
+    "appearance": {
+      "theme": "テーマ",
+      "theme_light": "ライト",
+      "theme_dark": "ダーク",
+      "theme_system": "システム",
+      "language": "言語",
+      "language_desc": "アプリで使用する言語を選択してください。",
+      "wallpaper": "壁紙",
+      "wallpaper_desc": "チャットワークスペース用の壁紙。",
+      "wallpaper_none": "なし",
+      "show_more": "もっと見る…",
+      "show_less": "閉じる",
+      "mascot": "マスコット",
+      "mascot_title": "アニメーション画面マスコット",
+      "mascot_desc": "タイピングやマウスの動きに反応するマスコット。"
+    },
+    "models": {
+      "default_model": "デフォルトモデル",
+      "default_model_desc": "Mika起動時に自動的に読み込まれるデフォルトモデル。",
+      "temperature": "温度 (Temperature)",
+      "temperature_precise": "正確",
+      "temperature_balanced": "バランス",
+      "temperature_creative": "創造的",
+      "system_prompt": "システムプロンプト",
+      "custom_instructions": "カスタム指示",
+      "instructions_desc": "より良い回答を得るために、Mikaにあなたについて知っておいてほしいことは何ですか？",
+      "instructions_placeholder": "例：私はソフトウェアエンジニアで、簡潔なコードを好みます。",
+      "presets": "プリセット"
+    },
+    "voice": {
+      "speaking_rate": "発話速度",
+      "voice_pitch": "音の高さ",
+      "accent_and_voice": "アクセント・音声モデル",
+      "test_voice": "音声をテスト",
+      "speech_autosend": "音声自動送信",
+      "speech_autosend_desc": "発話が停止したときに自動的にメッセージを送信します。"
+    },
+    "data": {
+      "clear_all_chats": "すべてのチャットを消去",
+      "clear_all_chats_desc": "すべてのチャット履歴を完全に消去します。",
+      "clear_chats_btn": "チャットを消去",
+      "reset_all_settings": "すべての設定をリセット",
+      "reset_all_settings_desc": "テーマ、壁紙、温度などをデフォルト値に戻します。",
+      "reset_settings_btn": "設定をリセット"
+    },
+    "profile": {
+      "display_name": "表示名",
+      "profile_picture": "プロフィール画像",
+      "change_photo": "写真を変更",
+      "remove_photo": "写真を削除"
+    },
+    "about": {
+      "version": "バージョン",
+      "check_updates": "アップデートを確認",
+      "developer": "開発者: Kazi Abir",
+      "coffee_btn": "コーヒーをおごる"
+    }
+  }
+}

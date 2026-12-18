@@ -1,0 +1,49 @@
+# Dependencies & Virtual Environments
+node_modules/
+frontend/node_modules/
+venv/
+.venv/
+backend/venv/
+backend/.venv/
+
+# Python Bytecode & Caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Build & Packaging Artifacts
+dist/
+build/
+target/
+backend/dist/
+backend/build/
+frontend/build/
+backend/static/
+
+# Secrets & Local Runtime State
+backend/.env
+backend/data/.vault
+backend/data/*.db
+backend/data/*.db-shm
+backend/data/*.db-wal
+*.sqlite3
+backend/data/mcp_servers.json
+backend/data/scheduled_tasks.json
+
+# Downloaded Models & Generated Media
+backend/models/*
+!backend/models/.gitkeep
+backend/generated_outputs/*
+!backend/generated_outputs/.gitkeep
+backend/bin/
+
+# Test Profiles & Temporary Files
+chrome_*/
+*.log
+.DS_Store
+Thumbs.db
+
+# Ignore all runtime user data while keeping the folder
+backend/data/*
+!backend/data/.gitkeep

@@ -1,0 +1,129 @@
+{
+  "common": {
+    "appName": "Mika AI",
+    "new_chat": "新对话",
+    "settings": "设置",
+    "close": "关闭",
+    "cancel": "取消",
+    "save": "保存",
+    "delete": "删除",
+    "ready": "就绪",
+    "active": "活跃",
+    "loaded": "已载入",
+    "loading": "加载中...",
+    "dismiss": "忽略",
+    "details": "详情",
+    "search": "搜索",
+    "version": "版本"
+  },
+  "sidebar": {
+    "new_chat": "新对话",
+    "search_chats": "搜索对话...",
+    "pinned": "置顶",
+    "today": "今天",
+    "yesterday": "昨天",
+    "previous_7_days": "前7天",
+    "older": "更早",
+    "support_mika": "支持 Mika AI",
+    "personal_account": "个人账户",
+    "delete_chat_title": "删除对话？",
+    "delete_chat_desc": "确定要删除此对话吗？此操作无法撤消。"
+  },
+  "chat": {
+    "welcome_title": "我能为您提供什么帮助？",
+    "welcome_subtitle": "提问、创作、探索或分析 — 尽在一处。",
+    "feature_image_title": "生成图像",
+    "feature_image_desc": "创建精美画面",
+    "feature_research_title": "深度探索",
+    "feature_research_desc": "实时搜索网络",
+    "feature_file_title": "分析文件",
+    "feature_file_desc": "阅读并解析文档",
+    "feature_video_title": "生成视频",
+    "feature_video_desc": "短视频与动画",
+    "feature_voice_title": "语音对话",
+    "feature_voice_desc": "与 Mika 交流",
+    "placeholder_default": "向 Mika 提问任何内容...",
+    "placeholder_image": "描述您想要生成的图像...",
+    "placeholder_video": "描述视频片段...",
+    "placeholder_file": "关于此文件提问...",
+    "placeholder_research": "输入需要联网搜索的问题...",
+    "placeholder_loading": "正在将模型载入内存... 请稍候",
+    "thinking": "思考中...",
+    "search_on": "联网开启",
+    "search_off": "联网搜索",
+    "attach_file": "添加文件或图片",
+    "voice_to_text": "麦克风语音输入",
+    "listening": "聆听中...",
+    "send": "发送消息",
+    "stop": "停止生成"
+  },
+  "settings": {
+    "title": "设置",
+    "tabs": {
+      "appearance": "外观",
+      "models": "模型",
+      "voice": "语音",
+      "data": "数据",
+      "api_keys": "API 密钥",
+      "profile": "个人资料",
+      "about": "关于"
+    },
+    "appearance": {
+      "theme": "主题",
+      "theme_light": "浅色",
+      "theme_dark": "深色",
+      "theme_system": "跟随系统",
+      "language": "语言",
+      "language_desc": "选择您偏好的应用显示语言。",
+      "wallpaper": "壁纸",
+      "wallpaper_desc": "精选聊天工作区背景。",
+      "wallpaper_none": "无背景",
+      "show_more": "更多…",
+      "show_less": "收起",
+      "mascot": "桌面吉祥物",
+      "mascot_title": "动画屏幕伴侣",
+      "mascot_desc": "伴随打字和光标移动的趣味互动伴侣。"
+    },
+    "models": {
+      "default_model": "默认模型",
+      "default_model_desc": "Mika 启动时默认自动加载并激活的 AI 模型。",
+      "temperature": "温度 (Temperature)",
+      "temperature_precise": "精确",
+      "temperature_balanced": "平衡",
+      "temperature_creative": "创意",
+      "system_prompt": "系统提示词",
+      "custom_instructions": "自定义指令",
+      "instructions_desc": "您希望 Mika 了解关于您的哪些信息以提供更契合的回复？",
+      "instructions_placeholder": "例如：我是一名软件工程师，偏好简洁的代码解释。",
+      "presets": "常用预设"
+    },
+    "voice": {
+      "speaking_rate": "语速",
+      "voice_pitch": "音调",
+      "accent_and_voice": "口音与发音模型",
+      "test_voice": "测试发音",
+      "speech_autosend": "语音自动发送",
+      "speech_autosend_desc": "语音暂停时自动发送消息。"
+    },
+    "data": {
+      "clear_all_chats": "清除所有对话",
+      "clear_all_chats_desc": "永久删除所有对话记录与历史。",
+      "clear_chats_btn": "清除记录",
+      "reset_all_settings": "重置所有设置",
+      "reset_all_settings_desc": "将主题、壁纸、温度等恢复为默认值。",
+      "reset_settings_btn": "重置设置"
+    },
+    "profile": {
+      "display_name": "昵称",
+      "profile_picture": "头像",
+      "change_photo": "更换头像",
+      "remove_photo": "移除头像"
+    },
+    "about": {
+      "version": "版本",
+      "check_updates": "检查更新",
+      "developer": "作者: Kazi Abir",
+      "coffee_btn": "请我喝杯咖啡"
+    }
+  }
+}

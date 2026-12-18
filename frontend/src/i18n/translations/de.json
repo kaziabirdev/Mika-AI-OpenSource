@@ -1,0 +1,129 @@
+{
+  "common": {
+    "appName": "Mika AI",
+    "new_chat": "Neuer Chat",
+    "settings": "Einstellungen",
+    "close": "Schließen",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "delete": "Löschen",
+    "ready": "Bereit",
+    "active": "Aktiv",
+    "loaded": "Geladen",
+    "loading": "Wird geladen...",
+    "dismiss": "Verwerfen",
+    "details": "Details",
+    "search": "Suchen",
+    "version": "Version"
+  },
+  "sidebar": {
+    "new_chat": "Neuer Chat",
+    "search_chats": "Chats durchsuchen...",
+    "pinned": "Angeheftet",
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "previous_7_days": "Letzte 7 Tage",
+    "older": "Älter",
+    "support_mika": "Mika AI unterstützen",
+    "personal_account": "Persönliches Konto",
+    "delete_chat_title": "Chat löschen?",
+    "delete_chat_desc": "Möchten Sie diesen Chat wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden."
+  },
+  "chat": {
+    "welcome_title": "Wie kann ich Ihnen helfen?",
+    "welcome_subtitle": "Fragen, erstellen, recherchieren oder analysieren — alles an einem Ort.",
+    "feature_image_title": "Bild generieren",
+    "feature_image_desc": "Visualisierungen erstellen",
+    "feature_research_title": "Tiefenrecherche",
+    "feature_research_desc": "Web durchsuchen",
+    "feature_file_title": "Datei analysieren",
+    "feature_file_desc": "Dokumente lesen",
+    "feature_video_title": "Video generieren",
+    "feature_video_desc": "Kurze KI-Clips",
+    "feature_voice_title": "Sprach-Chat",
+    "feature_voice_desc": "Mit Mika sprechen",
+    "placeholder_default": "Fragen Sie Mika etwas...",
+    "placeholder_image": "Beschreiben Sie das Bild, das Sie generieren möchten...",
+    "placeholder_video": "Beschreiben Sie den Videoclip...",
+    "placeholder_file": "Stellen Sie Fragen zu dieser Datei...",
+    "placeholder_research": "Fragen Sie etwas für die Websuche...",
+    "placeholder_loading": "Modellgewichte werden in den RAM geladen... bitte warten",
+    "thinking": "Denkt nach...",
+    "search_on": "Suche AN",
+    "search_off": "Suche",
+    "attach_file": "Datei oder Bild anhängen",
+    "voice_to_text": "Per Mikrofon diktieren",
+    "listening": "Hört zu...",
+    "send": "Nachricht senden",
+    "stop": "Generierung stoppen"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "tabs": {
+      "appearance": "Erscheinungsbild",
+      "models": "Modelle",
+      "voice": "Stimme",
+      "data": "Daten",
+      "api_keys": "API-Schlüssel",
+      "profile": "Profil",
+      "about": "Über"
+    },
+    "appearance": {
+      "theme": "DESIGN",
+      "theme_light": "Hell",
+      "theme_dark": "Dunkel",
+      "theme_system": "System",
+      "language": "SPRACHE",
+      "language_desc": "Wählen Sie Ihre bevorzugte Anwendungssprache.",
+      "wallpaper": "HINTERGRUNDBILD",
+      "wallpaper_desc": "Kuratierte Hintergründe für Ihren Chat-Arbeitsbereich.",
+      "wallpaper_none": "Keiner",
+      "show_more": "Mehr…",
+      "show_less": "Weniger",
+      "mascot": "MASKOTTCHEN",
+      "mascot_title": "Animiertes Bildschirmmaskottchen",
+      "mascot_desc": "Interaktiver Begleiter, der auf Tippen und Mausbewegungen reagiert."
+    },
+    "models": {
+      "default_model": "STANDARDMODELL",
+      "default_model_desc": "Das Standard-KI-Modell, das Mika beim Start automatisch lädt und aktiviert.",
+      "temperature": "TEMPERATUR",
+      "temperature_precise": "Präzise",
+      "temperature_balanced": "Ausgewogen",
+      "temperature_creative": "Kreativ",
+      "system_prompt": "SYSTEM-PROMPT",
+      "custom_instructions": "Benutzerdefinierte Anweisungen",
+      "instructions_desc": "Was sollte Mika über Sie wissen, um bessere Antworten zu liefern?",
+      "instructions_placeholder": "Z. B.: Ich bin Softwareentwickler und bevorzuge prägnanten Code.",
+      "presets": "Voreinstellungen"
+    },
+    "voice": {
+      "speaking_rate": "Sprechgeschwindigkeit",
+      "voice_pitch": "Tonhöhe",
+      "accent_and_voice": "Akzent & Sprachmodell",
+      "test_voice": "Stimme testen",
+      "speech_autosend": "Spracheingabe automatisch senden",
+      "speech_autosend_desc": "Nachricht automatisch senden, wenn die Sprache pausiert."
+    },
+    "data": {
+      "clear_all_chats": "Alle Chats löschen",
+      "clear_all_chats_desc": "Löscht unwiderruflich alle Chats und den Verlauf.",
+      "clear_chats_btn": "Chats löschen",
+      "reset_all_settings": "Alle Einstellungen zurücksetzen",
+      "reset_all_settings_desc": "Setzt Design, Hintergrund und Temperatur auf Standardwerte zurück.",
+      "reset_settings_btn": "Einstellungen zurücksetzen"
+    },
+    "profile": {
+      "display_name": "Anzeigename",
+      "profile_picture": "Profilbild",
+      "change_photo": "Foto ändern",
+      "remove_photo": "Foto entfernen"
+    },
+    "about": {
+      "version": "Version",
+      "check_updates": "Nach Updates suchen",
+      "developer": "Erstellt von Kazi Abir",
+      "coffee_btn": "Kauf mir einen Kaffee"
+    }
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "common": {
+    "appName": "Mika AI",
+    "new_chat": "Nuevo chat",
+    "settings": "Ajustes",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "delete": "Eliminar",
+    "ready": "Listo",
+    "active": "Activo",
+    "loaded": "Cargado",
+    "loading": "Cargando...",
+    "dismiss": "Descartar",
+    "details": "Detalles",
+    "search": "Buscar",
+    "version": "Versión"
+  },
+  "sidebar": {
+    "new_chat": "Nuevo chat",
+    "search_chats": "Buscar chats...",
+    "pinned": "Fijados",
+    "today": "Hoy",
+    "yesterday": "Ayer",
+    "previous_7_days": "Últimos 7 días",
+    "older": "Anteriores",
+    "support_mika": "Apoyar Mika AI",
+    "personal_account": "Cuenta personal",
+    "delete_chat_title": "¿Eliminar chat?",
+    "delete_chat_desc": "¿Estás seguro de que deseas eliminar este chat? Esta acción no se puede deshacer."
+  },
+  "chat": {
+    "welcome_title": "¿En qué puedo ayudarte?",
+    "welcome_subtitle": "Pregunta, crea, investiga o analiza — todo en un solo lugar.",
+    "feature_image_title": "Generar imagen",
+    "feature_image_desc": "Crear visuales",
+    "feature_research_title": "Investigación profunda",
+    "feature_research_desc": "Buscar en la web",
+    "feature_file_title": "Analizar archivo",
+    "feature_file_desc": "Leer documentos",
+    "feature_video_title": "Generar video",
+    "feature_video_desc": "Clips de IA cortos",
+    "feature_voice_title": "Chat de voz",
+    "feature_voice_desc": "Hablar con Mika",
+    "placeholder_default": "Pregúntale a Mika cualquier cosa...",
+    "placeholder_image": "Describe la imagen que deseas generar...",
+    "placeholder_video": "Describe el clip de video...",
+    "placeholder_file": "Haz preguntas sobre este archivo...",
+    "placeholder_research": "Pregunta lo que sea para buscar en la web...",
+    "placeholder_loading": "Cargando pesos del modelo en RAM... por favor espera",
+    "thinking": "Pensando...",
+    "search_on": "Búsqueda ON",
+    "search_off": "Buscar",
+    "attach_file": "Adjuntar archivo o imagen",
+    "voice_to_text": "Dictar con micrófono",
+    "listening": "Escuchando...",
+    "send": "Enviar mensaje",
+    "stop": "Detener generación"
+  },
+  "settings": {
+    "title": "Ajustes",
+    "tabs": {
+      "appearance": "Apariencia",
+      "models": "Modelos",
+      "voice": "Voz",
+      "data": "Datos",
+      "api_keys": "Claves API",
+      "profile": "Perfil",
+      "about": "Acerca de"
+    },
+    "appearance": {
+      "theme": "TEMA",
+      "theme_light": "Claro",
+      "theme_dark": "Oscuro",
+      "theme_system": "Sistema",
+      "language": "IDIOMA",
+      "language_desc": "Selecciona tu idioma preferido para la aplicación.",
+      "wallpaper": "FONDO DE PANTALLA",
+      "wallpaper_desc": "Fondos seleccionados para tu espacio de chat.",
+      "wallpaper_none": "Ninguno",
+      "show_more": "Más…",
+      "show_less": "Menos",
+      "mascot": "MASCOTA",
+      "mascot_title": "Mascota animada en pantalla",
+      "mascot_desc": "Compañero interactivo que reacciona a la escritura y el ratón."
+    },
+    "models": {
+      "default_model": "MODELO PREDETERMINADO",
+      "default_model_desc": "El modelo de IA predeterminado que Mika activa al iniciar la aplicación.",
+      "temperature": "TEMPERATURA",
+      "temperature_precise": "Precisa",
+      "temperature_balanced": "Equilibrada",
+      "temperature_creative": "Creativa",
+      "system_prompt": "PROMPT DEL SISTEMA",
+      "custom_instructions": "Instrucciones personalizadas",
+      "instructions_desc": "¿Qué te gustaría que Mika sepa sobre ti para ofrecer mejores respuestas?",
+      "instructions_placeholder": "Ej.: Soy ingeniero de software, prefiero código conciso y programación funcional.",
+      "presets": "Ajustes predefinidos"
+    },
+    "voice": {
+      "speaking_rate": "Velocidad de habla",
+      "voice_pitch": "Tono de voz",
+      "accent_and_voice": "Acento y modelo de voz",
+      "test_voice": "Probar voz",
+      "speech_autosend": "Envío automático por voz",
+      "speech_autosend_desc": "Enviar mensaje automáticamente al pausar la voz."
+    },
+    "data": {
+      "clear_all_chats": "Borrar todos los chats",
+      "clear_all_chats_desc": "Eliminar permanentemente todos los chats y el historial.",
+      "clear_chats_btn": "Borrar chats",
+      "reset_all_settings": "Restablecer todos los ajustes",
+      "reset_all_settings_desc": "Restablecer tema, fondo, temperatura e instrucciones a valores predeterminados.",
+      "reset_settings_btn": "Restablecer ajustes"
+    },
+    "profile": {
+      "display_name": "Nombre visible",
+      "profile_picture": "Foto de perfil",
+      "change_photo": "Cambiar foto",
+      "remove_photo": "Quitar foto"
+    },
+    "about": {
+      "version": "Versión",
+      "check_updates": "Buscar actualizaciones",
+      "developer": "Creado por Kazi Abir",
+      "coffee_btn": "Invítame a un café"
+    }
+  }
+}
