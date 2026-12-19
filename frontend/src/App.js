@@ -12,6 +12,7 @@ import {
 import Sidebar from './components/Sidebar';
 import ChatComposer from './components/ChatComposer';
 import ChatArea from './components/ChatArea';
+import CompareView from './components/chat/CompareView';
 import Header from './components/Header';
 import { Mascot } from 'page-mascot';
 import MediaLibrary, { extractMediaAssets } from './components/MediaLibrary';
@@ -31,6 +32,7 @@ import RootModals from './components/RootModals';
 import { useModels } from './hooks/useModels';
 import { useImageModels } from './hooks/useImageModels';
 import { useChatLogic } from './hooks/useChatLogic';
+import useCompareMode from './hooks/useCompareMode';
 import useTTS from './hooks/useTTS';
 import { useBrowserPanel } from './hooks/useBrowserPanel';
 import { useVoiceDictation } from './hooks/useVoiceDictation';
@@ -298,6 +300,37 @@ function App() {
   useEffect(() => {
     handleSendRef.current = chat.handleSend;
   }, [chat.handleSend]);
+
+  const compare = useCompareMode({
+    llmModelsCatalog: LLM_MODELS_CATALOG,
+    cloudModelsRegistry: CLOUD_MODELS_REGISTRY,
+    syncedCloudModels: models.syncedCloudModels,
+    customCloudModels: models.customCloudModels,
+    llmDownloadStates: models.llmDownloadStates,
+    apiKeys: models.apiKeys,
+    backendKeyStatus: models.backendKeyStatus,
+    activeLlmModel: models.activeLlmModel,
+    internetEnabled: chat.internetEnabled
+  });
+
+  const handleComposerSend = useCallback((overrideText) => {
+    if (compare.isCompareMode) {
+      const textToSend = typeof overrideText === 'string' ? overrideText : chat.input;
+      if (!textToSend || !textToSend.trim()) return;
+      compare.sendComparePrompt(textToSend);
+      chat.setInput('');
+      return;
+    }
+    return chat.handleSend(overrideText);
+  }, [compare, chat]);
+
+  const handleComposerStop = useCallback(() => {
+    if (compare.isCompareMode) {
+      compare.stopCompare();
+      return;
+    }
+    return chat.handleStop();
+  }, [compare, chat]);
 
   const { exitTemporaryMode } = chat;
   const isSplitPaneOpen = Boolean((browser.isLiveBrowserOpen && isBrowserToolEnabled) || activeArtifact);
@@ -742,6 +775,7 @@ function App() {
           setSidebarOpen={setSidebarOpen}
           createNewChat={() => {
             setActiveView('chat');
+            compare.setIsCompareMode(false);
             chat.createNewChat();
           }}
           isModelLoading={models.isModelLoading}
@@ -805,6 +839,11 @@ function App() {
           toggleLiveBrowser={() => {
             if (!isBrowserToolEnabled) return;
             browser.setIsLiveBrowserOpen(prev => !prev);
+          }}
+          isCompareMode={compare.isCompareMode}
+          toggleCompareMode={() => {
+            setActiveView('chat');
+            compare.toggleCompareMode();
           }}
         />
 
@@ -901,41 +940,61 @@ function App() {
         ) : (
           <>
             <div className="chat-scroll flex flex-col relative">
-              <ChatArea
-              activeChat={chat.activeChat}
-              messages={chat.activeChat?.messages}
-              activeChatId={chat.activeChatId}
-              isLoading={chat.isLoading}
-              loadingText={chat.loadingText}
-              activeLlmModel={models.activeLlmModel}
-              mode={chat.mode}
-              progress={chat.progress}
-              setMode={chat.setMode}
-              input={chat.input}
-              setInput={chat.setInput}
-              setUseWebSearch={chat.setUseWebSearch}
-              setSettingsTab={setSettingsTab}
-              setIsSettingsOpen={setIsSettingsOpen}
-              openEditModal={chat.openEditModal}
-              regenerateResponse={chat.regenerateResponse}
-              handleEnableWebSearchAndRetry={chat.handleEnableWebSearchAndRetry}
-              currentWallpaper={currentWallpaper}
-              showMascot={showMascot}
-              isSpeaking={tts.isSpeaking}
-              speakingMessageId={tts.speakingMessageId}
-              speakMessage={tts.speak}
-              stopSpeaking={tts.stop}
-              userAvatar={userAvatar}
-              userName={userName}
-              isTemporaryMode={chat.isTemporaryMode}
-              isBrowserPanelOpen={browser.isLiveBrowserOpen || Boolean(activeArtifact)}
-              onSwitchModelAndRetry={handleSwitchModelAndRetryChat}
-              onOpenArtifact={(artifact) => {
-                browser.setIsLiveBrowserOpen(false);
-                setActiveArtifact({ id: Date.now(), ...artifact });
-              }}
-              onOpenStudio={openStudio}
-            />
+              {compare.isCompareMode ? (
+                <CompareView
+                  compareViewMode={compare.compareViewMode}
+                  setCompareViewMode={compare.setCompareViewMode}
+                  focusedModelKey={compare.focusedModelKey}
+                  setFocusedModelKey={compare.setFocusedModelKey}
+                  selectedModels={compare.selectedModels}
+                  availableModels={compare.availableModels}
+                  addCompareModel={compare.addCompareModel}
+                  removeCompareModel={compare.removeCompareModel}
+                  turns={compare.turns}
+                  isComparing={compare.isComparing}
+                  regenerateModel={compare.regenerateModel}
+                  selectBestAnswer={compare.selectBestAnswer}
+                  generateConsensus={compare.generateConsensus}
+                  clearCompareTurns={compare.clearCompareTurns}
+                  currentWallpaper={currentWallpaper}
+                />
+              ) : (
+                <ChatArea
+                  activeChat={chat.activeChat}
+                  messages={chat.activeChat?.messages}
+                  activeChatId={chat.activeChatId}
+                  isLoading={chat.isLoading}
+                  loadingText={chat.loadingText}
+                  activeLlmModel={models.activeLlmModel}
+                  mode={chat.mode}
+                  progress={chat.progress}
+                  setMode={chat.setMode}
+                  input={chat.input}
+                  setInput={chat.setInput}
+                  setUseWebSearch={chat.setUseWebSearch}
+                  setSettingsTab={setSettingsTab}
+                  setIsSettingsOpen={setIsSettingsOpen}
+                  openEditModal={chat.openEditModal}
+                  regenerateResponse={chat.regenerateResponse}
+                  handleEnableWebSearchAndRetry={chat.handleEnableWebSearchAndRetry}
+                  currentWallpaper={currentWallpaper}
+                  showMascot={showMascot}
+                  isSpeaking={tts.isSpeaking}
+                  speakingMessageId={tts.speakingMessageId}
+                  speakMessage={tts.speak}
+                  stopSpeaking={tts.stop}
+                  userAvatar={userAvatar}
+                  userName={userName}
+                  isTemporaryMode={chat.isTemporaryMode}
+                  isBrowserPanelOpen={browser.isLiveBrowserOpen || Boolean(activeArtifact)}
+                  onSwitchModelAndRetry={handleSwitchModelAndRetryChat}
+                  onOpenArtifact={(artifact) => {
+                    browser.setIsLiveBrowserOpen(false);
+                    setActiveArtifact({ id: Date.now(), ...artifact });
+                  }}
+                  onOpenStudio={openStudio}
+                />
+              )}
             </div>
             <div
               className="composer-wrap"
@@ -966,9 +1025,9 @@ function App() {
               toggleThinkMode={chat.toggleThinkMode}
               input={chat.input}
               setInput={chat.setInput}
-              handleSend={chat.handleSend}
-              handleStop={chat.handleStop}
-              isLoading={chat.isLoading}
+              handleSend={handleComposerSend}
+              handleStop={handleComposerStop}
+              isLoading={compare.isCompareMode ? compare.isComparing : chat.isLoading}
               isModelLoading={models.isModelLoading}
               modelLoadingTarget={models.modelLoadingTarget}
               activeLlmModel={models.activeLlmModel}

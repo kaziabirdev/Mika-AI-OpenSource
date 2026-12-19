@@ -7,7 +7,8 @@ import {
   Globe,
   WifiOff,
   Monitor,
-  MessageCircleDashed
+  MessageCircleDashed,
+  Columns
 } from 'lucide-react';
 import ModelSelectDropdown from './ModelSelectDropdown';
 
@@ -65,7 +66,9 @@ export default function Header({
   isLiveBrowserOpen = false,
   isBrowserActive = false,
   isBrowserToolEnabled = true,
-  toggleLiveBrowser
+  toggleLiveBrowser,
+  isCompareMode = false,
+  toggleCompareMode
 }) {
   const isAutoReadOn = Boolean(autoReadAloudEnabled || isVoiceModeActive);
   const handleToggleAutoRead = toggleAutoReadAloud || toggleVoiceMode;
@@ -175,6 +178,26 @@ export default function Header({
           hasWallpaper={hasWallpaper}
           className="min-w-0 max-w-full"
         />
+
+        {toggleCompareMode && (
+          <button
+            type="button"
+            onClick={() => toggleCompareMode()}
+            aria-pressed={isCompareMode}
+            title={isCompareMode ? 'Exit Compare Mode and return to Single Chat' : 'Compare 2–4 models side-by-side'}
+            aria-label={isCompareMode ? 'Exit Compare Mode' : 'Enter Compare Mode'}
+            className={`shrink-0 h-9 px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer border shadow-2xs select-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 ${
+              isCompareMode
+                ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 shadow-sm ring-2 ring-emerald-500/25'
+                : hasWallpaper
+                ? 'text-gray-700 dark:text-white/85 hover:text-gray-900 dark:hover:text-white bg-white/80 dark:bg-black/30 hover:bg-white dark:hover:bg-black/45 border-gray-200/80 dark:border-white/15 backdrop-blur-md'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white/90 dark:bg-[#161b22]/90 hover:bg-slate-50 dark:hover:bg-[#1c2128] border-slate-200/90 dark:border-slate-800'
+            }`}
+          >
+            <Columns size={13} className="shrink-0" />
+            <span className={isTightHeader ? 'hidden lg:inline' : 'hidden sm:inline'}>Compare</span>
+          </button>
+        )}
       </div>
 
       {/* Top-Right: Master Online/Offline Toggle, Auto-Read Aloud, Live Browser, Temporary Chat & Mobile New Chat */}
