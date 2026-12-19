@@ -56,10 +56,18 @@ export const STUDIO_MENTION_ICON_MAP = {
 };
 
 export const STUDIO_MENTION_CATEGORIES = [
-  { id: 'core', label: 'Core Chat Tools' },
-  { id: 'creative', label: 'Creative Studio' },
-  { id: 'knowledge', label: 'Knowledge & Data' },
-  { id: 'dev_eval', label: 'Dev & Eval' }
+  { id: 'core', label: 'Core Chat Tools', shortLabel: 'Core' },
+  { id: 'creative', label: 'Creative Studio', shortLabel: 'Creative' },
+  { id: 'knowledge', label: 'Knowledge & Data', shortLabel: 'Knowledge' },
+  { id: 'dev_eval', label: 'Dev & Eval', shortLabel: 'Dev' }
+];
+
+const FILTER_PILLS = [
+  { id: 'all', label: 'All' },
+  { id: 'core', label: 'Core' },
+  { id: 'creative', label: 'Creative' },
+  { id: 'knowledge', label: 'Knowledge' },
+  { id: 'dev_eval', label: 'Dev' }
 ];
 
 export const STUDIO_MENTION_ITEMS = [
@@ -507,27 +515,35 @@ export function extractAtMention(text = '', cursorPos = null) {
   };
 }
 
-export function filterStudioMentions(query = '') {
+export function filterStudioMentions(query = '', category = 'all') {
   const q = String(query || '').trim().toLowerCase().replace(/^@/, '');
-  if (!q) return STUDIO_MENTION_ITEMS;
-  return STUDIO_MENTION_ITEMS.filter((item) => {
-    const catObj = STUDIO_MENTION_CATEGORIES.find((c) => c.id === item.category);
-    const catLabel = catObj ? catObj.label.toLowerCase() : '';
-    return (
-      item.label.toLowerCase().includes(q) ||
-      item.command.toLowerCase().includes(q) ||
-      item.description.toLowerCase().includes(q) ||
-      (item.toolId && item.toolId.toLowerCase().includes(q)) ||
-      (item.studioId && item.studioId.toLowerCase().includes(q)) ||
-      catLabel.includes(q) ||
-      (item.keywords || []).some((k) => k.toLowerCase().includes(q))
-    );
-  });
+  if (q) {
+    // When actively typing a @query, search across all categories so matches are never hidden
+    return STUDIO_MENTION_ITEMS.filter((item) => {
+      const catObj = STUDIO_MENTION_CATEGORIES.find((c) => c.id === item.category);
+      const catLabel = catObj ? catObj.label.toLowerCase() : '';
+      return (
+        item.label.toLowerCase().includes(q) ||
+        item.command.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        (item.toolId && item.toolId.toLowerCase().includes(q)) ||
+        (item.studioId && item.studioId.toLowerCase().includes(q)) ||
+        catLabel.includes(q) ||
+        (item.keywords || []).some((k) => k.toLowerCase().includes(q))
+      );
+    });
+  }
+  if (category && category !== 'all') {
+    return STUDIO_MENTION_ITEMS.filter((item) => item.category === category);
+  }
+  return STUDIO_MENTION_ITEMS;
 }
 
 export default function StudioMentionMenu({
   isOpen = false,
   query = '',
+  activeCategory = 'all',
+  onCategoryChange,
   selectedIndex = 0,
   internetEnabled = true,
   hasWallpaper = false,
@@ -538,21 +554,14 @@ export default function StudioMentionMenu({
 }) {
   const listRef = useRef(null);
   const menuRef = useRef(null);
-  const items = useMemo(() => filterStudioMentions(query), [query]);
+  const hasQuery = Boolean(String(query || '').trim());
+  const items = useMemo(() => filterStudioMentions(query, activeCategory), [query, activeCategory]);
   const [pos, setPos] = useState(null);
 
   const reduceMotion = useMemo(() => {
     if (typeof document === 'undefined') return false;
     return document.documentElement.classList.contains('mika-reduce-motion');
   }, []);
-
-  const grouped = useMemo(() => {
-    const flatWithIdx = items.map((item, idx) => ({ item, idx }));
-    return STUDIO_MENTION_CATEGORIES.map((cat) => ({
-      ...cat,
-      entries: flatWithIdx.filter((e) => e.item.category === cat.id)
-    })).filter((g) => g.entries.length > 0);
-  }, [items]);
 
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -565,11 +574,12 @@ export default function StudioMentionMenu({
       const spaceBelow = window.innerHeight - rect.bottom;
       const spaceAbove = rect.top;
       const openDownward = spaceBelow >= 280;
-      const width = Math.min(480, Math.max(280, rect.width));
+      // Match exact chatbox width edge-to-edge, clamped safely on small screens
+      const width = Math.min(rect.width, window.innerWidth - 16);
       const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
 
       if (openDownward) {
-        const top = Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 160));
+        const top = Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 180));
         setPos({
           direction: 'down',
           left,
@@ -579,7 +589,7 @@ export default function StudioMentionMenu({
           maxHeight: Math.min(340, Math.max(160, window.innerHeight - top - 16))
         });
       } else {
-        const bottom = Math.max(8, Math.min(window.innerHeight - rect.top + 8, window.innerHeight - 160));
+        const bottom = Math.max(8, Math.min(window.innerHeight - rect.top + 8, window.innerHeight - 180));
         setPos({
           direction: 'up',
           left,
@@ -603,6 +613,7 @@ export default function StudioMentionMenu({
   useEffect(() => {
     if (!isOpen) return;
     const handleOutside = (e) => {
+      if (e.target?.closest?.('[data-studio-mention-trigger="true"]')) return;
       if (
         menuRef.current &&
         !menuRef.current.contains(e.target) &&
@@ -627,13 +638,13 @@ export default function StudioMentionMenu({
   const isDown = pos?.direction === 'down';
   const motionInitial = reduceMotion
     ? { opacity: 0 }
-    : { opacity: 0, y: isDown ? -8 : 8, scale: 0.97 };
+    : { opacity: 0, y: isDown ? -8 : 8, scale: 0.985 };
   const motionAnimate = reduceMotion
     ? { opacity: 1 }
     : { opacity: 1, y: 0, scale: 1 };
   const motionExit = reduceMotion
     ? { opacity: 0 }
-    : { opacity: 0, y: isDown ? -6 : 6, scale: 0.98 };
+    : { opacity: 0, y: isDown ? -6 : 6, scale: 0.99 };
 
   const menuContent = (
     <AnimatePresence>
@@ -652,95 +663,115 @@ export default function StudioMentionMenu({
             top: pos.top !== undefined ? `${pos.top}px` : undefined,
             bottom: pos.bottom !== undefined ? `${pos.bottom}px` : undefined,
             width: `${pos.width}px`,
-            transformOrigin: isDown ? 'top left' : 'bottom left'
+            transformOrigin: isDown ? 'top center' : 'bottom center'
           }}
           className={`rounded-2xl border shadow-2xl overflow-hidden z-[9999] select-none ${
             hasWallpaper
-              ? 'bg-white/95 dark:bg-[#0d1320]/90 backdrop-blur-xl border-gray-200/80 dark:border-white/15'
+              ? 'bg-white/95 dark:bg-[#0d1320]/92 backdrop-blur-xl border-gray-200/80 dark:border-white/15'
               : 'bg-white/98 dark:bg-[#111827]/98 backdrop-blur-xl border-slate-200/90 dark:border-slate-800'
           }`}
         >
-          {/* Header */}
-          <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--color-border)] bg-slate-50/80 dark:bg-slate-900/60">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-              <AtSign size={12} className="text-emerald-600 dark:text-emerald-400" />
-              Studio Tools
-              {query && (
-                <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded-md">
+          {/* Compact Header */}
+          <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[var(--color-border)] bg-slate-50/80 dark:bg-slate-900/60">
+            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-700 dark:text-slate-200">
+              <AtSign size={12.5} className="text-emerald-600 dark:text-emerald-400" />
+              <span>Studio Tools</span>
+              {hasQuery && (
+                <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 px-1.5 py-0.5 rounded-md">
                   @{query}
                 </span>
               )}
             </span>
-            <span className="text-[10px] text-slate-400">
-              ↑↓ Navigate · Enter Select · Esc Close
+            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+              ↑↓ · Enter · Esc
             </span>
           </div>
 
-          {/* Categorized List */}
+          {/* Category Filter Pills */}
+          <div className="flex items-center gap-1 px-2.5 py-2 border-b border-[var(--color-border)] overflow-x-auto bg-slate-50/40 dark:bg-slate-900/30">
+            {FILTER_PILLS.map((pill) => {
+              const isActive = !hasQuery && activeCategory === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => onCategoryChange?.(pill.id)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all cursor-pointer border ${
+                    isActive
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                      : 'bg-white/80 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-[var(--color-border)] hover:border-emerald-500/40 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+            {hasQuery && (
+              <span className="ml-auto text-[10px] text-slate-400 whitespace-nowrap pl-2">
+                {items.length} match{items.length === 1 ? '' : 'es'} across all
+              </span>
+            )}
+          </div>
+
+          {/* Responsive 2-Column Modern Card Grid */}
           <div
             ref={listRef}
-            style={{ maxHeight: `${Math.max(160, pos.maxHeight - 36)}px` }}
-            className="overflow-y-auto p-1.5 space-y-2 composer-scrollbar"
+            style={{ maxHeight: `${Math.max(160, Math.min(340, pos.maxHeight - 80))}px` }}
+            className="overflow-y-auto p-2 composer-scrollbar"
           >
-            {grouped.length === 0 ? (
-              <div className="px-3 py-6 text-center text-xs text-slate-400">
+            {items.length === 0 ? (
+              <div className="px-3 py-8 text-center text-xs text-slate-400">
                 No studio tool matches <span className="font-mono">@{query}</span>
               </div>
             ) : (
-              grouped.map((group) => (
-                <div key={group.id} className="space-y-0.5">
-                  <div className="px-2.5 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                    {group.label}
-                  </div>
-                  {group.entries.map(({ item, idx }) => {
-                    const Icon = STUDIO_MENTION_ICON_MAP[item.iconName] || Sparkles;
-                    const disabled = !internetEnabled && !item.offlineCapable;
-                    const isSelected = idx === selectedIndex;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        data-mention-idx={idx}
-                        disabled={disabled}
-                        onMouseEnter={() => onHoverIndex?.(idx)}
-                        onClick={() => !disabled && onSelect?.(item)}
-                        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors ${
-                          disabled
-                            ? 'opacity-45 cursor-not-allowed'
-                            : isSelected
-                            ? 'bg-emerald-500/12 dark:bg-emerald-500/20 text-slate-900 dark:text-white cursor-pointer'
-                            : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60 text-slate-800 dark:text-slate-100 cursor-pointer'
-                        }`}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {items.map((item, idx) => {
+                  const Icon = STUDIO_MENTION_ICON_MAP[item.iconName] || Sparkles;
+                  const disabled = !internetEnabled && !item.offlineCapable;
+                  const isSelected = idx === selectedIndex;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      data-mention-idx={idx}
+                      disabled={disabled}
+                      onMouseEnter={() => onHoverIndex?.(idx)}
+                      onClick={() => !disabled && onSelect?.(item)}
+                      className={`group flex items-center gap-2.5 px-2.5 py-2 rounded-xl border text-left transition-all ${
+                        disabled
+                          ? 'opacity-45 cursor-not-allowed border-transparent bg-slate-50/40 dark:bg-slate-900/30'
+                          : isSelected
+                          ? 'bg-emerald-500/10 dark:bg-emerald-500/18 border-emerald-500/40 text-slate-900 dark:text-white cursor-pointer shadow-xs'
+                          : 'border-transparent bg-slate-50/60 dark:bg-slate-800/35 hover:bg-slate-100/90 dark:hover:bg-slate-800/75 hover:border-slate-200/80 dark:hover:border-slate-700/70 text-slate-800 dark:text-slate-100 cursor-pointer'
+                      }`}
+                    >
+                      <span
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${item.accent}`}
                       >
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${item.accent}`}
-                        >
-                          <Icon size={14} />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-xs font-semibold truncate">{item.label}</span>
-                            <code className="text-[10px] font-mono text-slate-400 shrink-0">
-                              {item.command}
-                            </code>
-                          </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                            {item.description}
-                          </p>
+                        <Icon size={15} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-[12px] font-semibold truncate">{item.label}</span>
+                          <code className="text-[10px] font-mono px-1.5 py-0.2 rounded-md bg-slate-200/70 dark:bg-slate-700/60 text-slate-500 dark:text-slate-300 shrink-0">
+                            {item.command}
+                          </code>
                         </div>
-                        {disabled && (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
-                            <WifiOff size={10} />
-                            Offline
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+                          {item.description}
+                        </p>
+                      </div>
+                      {disabled && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+                          <WifiOff size={10} />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
         </motion.div>

@@ -19,7 +19,8 @@ import {
   PenTool,
   Upload,
   Bot,
-  ExternalLink
+  ExternalLink,
+  AtSign
 } from 'lucide-react';
 import useSpeechRecognition from '../hooks/useSpeechRecognition';
 import { supportsToggleableThinking, supportsBrowserAgent } from '../utils/modelCapabilities';
@@ -164,6 +165,8 @@ export default function ChatComposer({
   const [cursorPos, setCursorPos] = useState(0);
   const [mentionIndex, setMentionIndex] = useState(0);
   const [mentionDismissed, setMentionDismissed] = useState(false);
+  const [showStudioMenu, setShowStudioMenu] = useState(false);
+  const [mentionCategory, setMentionCategory] = useState('all');
   const [isDragging, setIsDragging] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
   const [availableSkills, setAvailableSkills] = useState(() => loadCustomSkills());
@@ -239,7 +242,7 @@ export default function ChatComposer({
     }
     if (mode === 'browser_agent') return 'Describe a web task for Mika Browser Agent...';
     if (deepResearchActive) return t('chat.placeholder_research', 'Ask anything — live web search enabled...');
-    return t('chat.placeholder_chat', 'Message Mika... (type / for commands)');
+    return t('chat.placeholder_chat', 'Message Mika... (type / for commands, @ for studios)');
   }, [isModelLoading, modelLoadingTarget, activeLlmModel, mode, selectedFile, deepResearchActive, t]);
 
   const adjustTextareaHeight = useCallback((el) => {
@@ -426,11 +429,13 @@ export default function ChatComposer({
   }, [showInChatTools, input, cursorPos]);
 
   const mentionMatches = useMemo(() => {
-    if (!activeAtMention) return [];
-    return filterStudioMentions(activeAtMention.query);
-  }, [activeAtMention]);
+    if (!showStudioMenu && !activeAtMention) return [];
+    return filterStudioMentions(activeAtMention?.query || '', mentionCategory);
+  }, [showStudioMenu, activeAtMention, mentionCategory]);
 
-  const isMentionOpen = Boolean(activeAtMention && !mentionDismissed && !showSlashMenu && !isInChatSlashOpen);
+  const isMentionOpen = Boolean(
+    showStudioMenu || (activeAtMention && !mentionDismissed && !showSlashMenu && !isInChatSlashOpen)
+  );
 
   useEffect(() => {
     if (!activeAtMention) {
@@ -467,6 +472,7 @@ export default function ChatComposer({
     }
 
     setMentionDismissed(false);
+    setShowStudioMenu(false);
     setMentionIndex(0);
 
     if (item.kind === 'action') {
@@ -508,14 +514,25 @@ export default function ChatComposer({
 
   const handleKeyDown = (e) => {
     if (isMentionOpen) {
-      if (e.key === 'ArrowDown' && mentionMatches.length > 0) {
+      const colStep = typeof window !== 'undefined' && window.innerWidth >= 640 ? 2 : 1;
+      if (e.key === 'ArrowRight' && mentionMatches.length > 0) {
         e.preventDefault();
         setMentionIndex((prev) => (prev + 1) % mentionMatches.length);
         return;
       }
-      if (e.key === 'ArrowUp' && mentionMatches.length > 0) {
+      if (e.key === 'ArrowLeft' && mentionMatches.length > 0) {
         e.preventDefault();
         setMentionIndex((prev) => (prev - 1 + mentionMatches.length) % mentionMatches.length);
+        return;
+      }
+      if (e.key === 'ArrowDown' && mentionMatches.length > 0) {
+        e.preventDefault();
+        setMentionIndex((prev) => (prev + colStep) % mentionMatches.length);
+        return;
+      }
+      if (e.key === 'ArrowUp' && mentionMatches.length > 0) {
+        e.preventDefault();
+        setMentionIndex((prev) => (prev - colStep + mentionMatches.length) % mentionMatches.length);
         return;
       }
       if (((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') && mentionMatches.length > 0) {
@@ -528,6 +545,7 @@ export default function ChatComposer({
       }
       if (e.key === 'Escape') {
         e.preventDefault();
+        setShowStudioMenu(false);
         setMentionDismissed(true);
         return;
       }
@@ -933,13 +951,21 @@ export default function ChatComposer({
           <StudioMentionMenu
             isOpen={isMentionOpen}
             query={activeAtMention?.query || ''}
+            activeCategory={mentionCategory}
+            onCategoryChange={(cat) => {
+              setMentionCategory(cat);
+              setMentionIndex(0);
+            }}
             selectedIndex={mentionIndex}
             internetEnabled={internetEnabled}
             hasWallpaper={hasWallpaper}
             anchorRef={composerBoxRef}
             onHoverIndex={setMentionIndex}
             onSelect={handleSelectStudioMention}
-            onClose={() => setMentionDismissed(true)}
+            onClose={() => {
+              setShowStudioMenu(false);
+              setMentionDismissed(true);
+            }}
           />
 
           {/* Active Forced Tool Chip */}
@@ -1176,6 +1202,33 @@ export default function ChatComposer({
                     {enabledToolCount}
                   </span>
                 )}
+              </button>
+
+              <button
+                type="button"
+                data-studio-mention-trigger="true"
+                onClick={() => {
+                  setShowMenu(false);
+                  setShowSkillMenu(false);
+                  setShowToolsMenu(false);
+                  setShowInChatTools(false);
+                  setMentionDismissed(false);
+                  setMentionIndex(0);
+                  setShowStudioMenu((prev) => !prev);
+                }}
+                aria-expanded={isMentionOpen}
+                aria-haspopup="listbox"
+                aria-label="Studio Tools (@)"
+                title="Studio Tools (@)"
+                className={`w-8 h-8 flex items-center justify-center rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 ${
+                  isMentionOpen
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+                    : hasWallpaper
+                      ? 'border-transparent text-gray-600 dark:text-white/80 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
+                      : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <AtSign size={14} className={isMentionOpen ? 'text-emerald-600 dark:text-emerald-400 shrink-0' : 'shrink-0'} />
               </button>
             </div>
 
