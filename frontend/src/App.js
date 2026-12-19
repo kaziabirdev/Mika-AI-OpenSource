@@ -310,11 +310,22 @@ function App() {
     apiKeys: models.apiKeys,
     backendKeyStatus: models.backendKeyStatus,
     activeLlmModel: models.activeLlmModel,
-    internetEnabled: chat.internetEnabled
+    internetEnabled: chat.internetEnabled,
+    useWebSearch: chat.useWebSearch,
+    mode: chat.mode,
+    thinkMode: chat.thinkMode,
+    activeSkill,
+    enabledTools,
+    forcedTool: chat.forcedTool,
+    selectedFile: chat.selectedFile
   });
 
   const handleComposerSend = useCallback((overrideText) => {
     if (compare.isCompareMode) {
+      if (compare.selectedModels.length < 2) {
+        triggerToast?.('Select at least 2 models to compare');
+        return;
+      }
       const textToSend = typeof overrideText === 'string' ? overrideText : chat.input;
       if (!textToSend || !textToSend.trim()) return;
       compare.sendComparePrompt(textToSend);
@@ -322,7 +333,7 @@ function App() {
       return;
     }
     return chat.handleSend(overrideText);
-  }, [compare, chat]);
+  }, [compare, chat, triggerToast]);
 
   const handleComposerStop = useCallback(() => {
     if (compare.isCompareMode) {
@@ -950,6 +961,7 @@ function App() {
                   availableModels={compare.availableModels}
                   addCompareModel={compare.addCompareModel}
                   removeCompareModel={compare.removeCompareModel}
+                  replaceCompareModel={compare.replaceCompareModel}
                   turns={compare.turns}
                   isComparing={compare.isComparing}
                   regenerateModel={compare.regenerateModel}

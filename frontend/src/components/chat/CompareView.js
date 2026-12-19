@@ -465,6 +465,7 @@ export default function CompareView({
   availableModels = { local: [], cloud: [], all: [] },
   addCompareModel,
   removeCompareModel,
+  replaceCompareModel,
   turns = [],
   isComparing = false,
   regenerateModel,
@@ -474,8 +475,11 @@ export default function CompareView({
   currentWallpaper = ''
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [swapTargetKey, setSwapTargetKey] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [swapSearchQuery, setSwapSearchQuery] = useState('');
   const pickerRef = useRef(null);
+  const swapRef = useRef(null);
   const bottomRef = useRef(null);
   const hasWallpaper = Boolean(currentWallpaper);
 
@@ -484,12 +488,15 @@ export default function CompareView({
       if (pickerRef.current && !pickerRef.current.contains(e.target)) {
         setPickerOpen(false);
       }
+      if (swapRef.current && !swapRef.current.contains(e.target)) {
+        setSwapTargetKey(null);
+      }
     };
-    if (pickerOpen) {
+    if (pickerOpen || swapTargetKey) {
       document.addEventListener('mousedown', handleOutside);
     }
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [pickerOpen]);
+  }, [pickerOpen, swapTargetKey]);
 
   useEffect(() => {
     if (turns.length > 0 && bottomRef.current) {
@@ -510,6 +517,20 @@ export default function CompareView({
       !q || m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)
     );
   }, [availableModels.local, searchQuery]);
+
+  const swapFilteredCloud = useMemo(() => {
+    const q = swapSearchQuery.trim().toLowerCase();
+    return (availableModels.cloud || []).filter((m) =>
+      !q || m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) || (m.providerLabel || '').toLowerCase().includes(q)
+    );
+  }, [availableModels.cloud, swapSearchQuery]);
+
+  const swapFilteredLocal = useMemo(() => {
+    const q = swapSearchQuery.trim().toLowerCase();
+    return (availableModels.local || []).filter((m) =>
+      !q || m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)
+    );
+  }, [availableModels.local, swapSearchQuery]);
 
   const gridClassForCount = (count) => {
     if (count >= 4) return 'grid-cols-1 md:grid-cols-2 xl:grid-cols-4';
@@ -562,44 +583,157 @@ export default function CompareView({
 
           {/* Selected Model Chips */}
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            {selectedModels.map((m) => (
-              <span
-                key={m.key}
-                className={`inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-xl text-[11.5px] font-medium border transition-colors ${
-                  compareViewMode === 'focus' && focusedModelKey === m.key
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500/50 text-emerald-800 dark:text-emerald-200'
-                    : 'bg-white dark:bg-slate-900/80 border-[var(--color-border)] text-slate-700 dark:text-slate-200'
-                }`}
-              >
-                {m.isCloud ? (
-                  <Cloud size={12} className="text-sky-500 shrink-0" />
-                ) : (
-                  <Cpu size={12} className="text-emerald-500 shrink-0" />
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFocusedModelKey(m.key);
-                    if (compareViewMode === 'focus') setCompareViewMode('focus');
-                  }}
-                  className="max-w-[150px] truncate cursor-pointer"
-                  title={`${m.name} (${m.isCloud ? 'Cloud' : 'Local'})`}
+            {selectedModels.map((m) => {
+              const isSwapOpen = swapTargetKey === m.key;
+              return (
+                <div
+                  key={m.key}
+                  ref={isSwapOpen ? swapRef : null}
+                  className="relative"
                 >
-                  {m.name}
-                </button>
-                {selectedModels.length > 2 && (
-                  <button
-                    type="button"
-                    onClick={() => removeCompareModel(m.key)}
-                    title={`Remove ${m.name}`}
-                    aria-label={`Remove ${m.name}`}
-                    className="p-0.5 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                  <span
+                    className={`inline-flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-xl text-[11.5px] font-medium border transition-colors ${
+                      isSwapOpen || (compareViewMode === 'focus' && focusedModelKey === m.key)
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500/50 text-emerald-800 dark:text-emerald-200'
+                        : 'bg-white dark:bg-slate-900/80 border-[var(--color-border)] text-slate-700 dark:text-slate-200'
+                    }`}
                   >
-                    <X size={11} />
-                  </button>
-                )}
-              </span>
-            ))}
+                    {m.isCloud ? (
+                      <Cloud size={12} className="text-sky-500 shrink-0" />
+                    ) : (
+                      <Cpu size={12} className="text-emerald-500 shrink-0" />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFocusedModelKey(m.key);
+                        setPickerOpen(false);
+                        setSwapSearchQuery('');
+                        setSwapTargetKey((prev) => (prev === m.key ? null : m.key));
+                      }}
+                      className="max-w-[150px] truncate cursor-pointer hover:underline decoration-emerald-500/60"
+                      title={`Click to swap ${m.name} (${m.isCloud ? 'Cloud' : 'Local'})`}
+                    >
+                      {m.name}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (swapTargetKey === m.key) setSwapTargetKey(null);
+                        removeCompareModel(m.key);
+                      }}
+                      title={`Remove ${m.name}`}
+                      aria-label={`Remove ${m.name}`}
+                      className="p-0.5 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                    >
+                      <X size={11} />
+                    </button>
+                  </span>
+
+                  {isSwapOpen && replaceCompareModel && (
+                    <div className="absolute left-0 top-full mt-1.5 w-72 rounded-2xl border border-[var(--color-border)] bg-white dark:bg-[#111827] shadow-xl z-50 overflow-hidden">
+                      <div className="px-3 py-2 border-b border-[var(--color-border)] text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        Swap <span className="font-semibold text-slate-800 dark:text-slate-100">{m.name}</span> with:
+                      </div>
+                      <div className="p-2 border-b border-[var(--color-border)]">
+                        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+                          <Search size={13} className="text-slate-400 shrink-0" />
+                          <input
+                            type="text"
+                            value={swapSearchQuery}
+                            onChange={(e) => setSwapSearchQuery(e.target.value)}
+                            placeholder="Search replacement model..."
+                            autoFocus
+                            className="w-full bg-transparent text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div className="max-h-64 overflow-y-auto p-1.5 space-y-2 composer-scrollbar">
+                        {swapFilteredCloud.length > 0 && (
+                          <div>
+                            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                              Cloud Models
+                            </div>
+                            {swapFilteredCloud.map((opt) => {
+                              const isCurrent = opt.key === m.key;
+                              const isTaken = !isCurrent && selectedModels.some((x) => x.key === opt.key);
+                              return (
+                                <button
+                                  key={opt.key}
+                                  type="button"
+                                  disabled={isTaken}
+                                  onClick={() => {
+                                    if (!isCurrent) replaceCompareModel(m.key, opt);
+                                    setSwapTargetKey(null);
+                                  }}
+                                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-left text-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                    isCurrent
+                                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                      : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <Cloud size={12} className="text-sky-500 shrink-0" />
+                                    <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+                                      {opt.name}
+                                    </span>
+                                  </div>
+                                  <span className="text-[10px] text-slate-400 shrink-0">
+                                    {isCurrent ? 'Current' : isTaken ? 'Selected' : opt.providerLabel}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {swapFilteredLocal.length > 0 && (
+                          <div>
+                            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                              Local GGUF
+                            </div>
+                            {swapFilteredLocal.map((opt) => {
+                              const isCurrent = opt.key === m.key;
+                              const isTaken = !isCurrent && selectedModels.some((x) => x.key === opt.key);
+                              return (
+                                <button
+                                  key={opt.key}
+                                  type="button"
+                                  disabled={isTaken}
+                                  onClick={() => {
+                                    if (!isCurrent) replaceCompareModel(m.key, opt);
+                                    setSwapTargetKey(null);
+                                  }}
+                                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-left text-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                    isCurrent
+                                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                      : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <Cpu size={12} className="text-emerald-500 shrink-0" />
+                                    <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+                                      {opt.name}
+                                    </span>
+                                  </div>
+                                  <span className="text-[10px] text-slate-400 shrink-0">
+                                    {isCurrent ? 'Current' : isTaken ? 'Selected' : 'Local'}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {swapFilteredCloud.length === 0 && swapFilteredLocal.length === 0 && (
+                          <div className="px-3 py-4 text-center text-xs text-slate-400">
+                            No matching models found.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
 
             {/* + Add Model Button & Dropdown */}
             {selectedModels.length < 4 && (
@@ -715,9 +849,15 @@ export default function CompareView({
 
         {/* Right Side Hint / Clear */}
         <div className="flex items-center gap-2 shrink-0">
-          <span className="hidden sm:inline text-[11px] text-slate-400">
-            {selectedModels.length}/4 models
-          </span>
+          {selectedModels.length < 2 ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 rounded-full">
+              Select at least 2 models to compare
+            </span>
+          ) : (
+            <span className="hidden sm:inline text-[11px] text-slate-400">
+              {selectedModels.length}/4 models
+            </span>
+          )}
           {turns.length > 0 && (
             <button
               type="button"
@@ -746,9 +886,11 @@ export default function CompareView({
             Send one prompt below to compare up to 4 models simultaneously. Cloud models stream in
             parallel, while local GGUF models run safely in a sequential queue.
           </p>
-          {selectedModels.length === 0 && (
+          {selectedModels.length < 2 && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-300">
-              Download at least 2 local models or connect a cloud API key to start comparing.
+              {availableModels.all.length < 2
+                ? 'Download at least 2 local models or connect a cloud API key to start comparing.'
+                : 'Select at least 2 models to compare using the + Add Model button above.'}
             </div>
           )}
         </div>
@@ -809,7 +951,7 @@ export default function CompareView({
                       entry={turn.responses[activeFocusKey]}
                       isFocused
                       isBest={turn.bestKey === activeFocusKey}
-                      canClose={selectedModels.length > 2}
+                      canClose={selectedModels.length > 0}
                       onToggleFocus={() => setCompareViewMode('compare')}
                       onCloseColumn={() => removeCompareModel(activeFocusKey)}
                       onRegenerate={() => regenerateModel(turn.id, activeFocusKey)}
@@ -829,7 +971,7 @@ export default function CompareView({
                             entry={entry}
                             isFocused={false}
                             isBest={turn.bestKey === m.key}
-                            canClose={selectedModels.length > 2}
+                            canClose={selectedModels.length > 0}
                             onToggleFocus={() => {
                               setFocusedModelKey(m.key);
                               setCompareViewMode('focus');

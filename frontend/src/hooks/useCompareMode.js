@@ -5,6 +5,18 @@ const MAX_COMPARE_MODELS = 4;
 const MIN_COMPARE_MODELS = 2;
 const STORAGE_KEY = 'mika_compare_models_v1';
 
+export function isIntentRouterModel(m) {
+  if (!m) return false;
+  if (m.isRouter || m.role === 'router') return true;
+  const id = String(m.id || '').toLowerCase();
+  const name = String(m.name || m.label || '').toLowerCase();
+  return (
+    id.includes('router') ||
+    name.includes('router') ||
+    name.includes('intent router')
+  );
+}
+
 /**
  * Strip all Mika internal SSE HTML-comment markers from streamed text.
  * Returns { cleaned, latestStatus }.
@@ -12,6 +24,18 @@ const STORAGE_KEY = 'mika_compare_models_v1';
 export function stripMikaMarkers(raw = '') {
   if (!raw || typeof raw !== 'string') return { cleaned: '', latestStatus: null };
   let latestStatus = null;
+
+  const toolMatches = [...raw.matchAll(/<!--MIKA_TOOL_CALL:([\s\S]*?)-->/g)];
+  if (toolMatches.length > 0) {
+    for (const match of toolMatches) {
+      try {
+        const tc = JSON.parse(match[1]);
+        if (tc && tc.tool && tc.status !== 'done' && tc.status !== 'error') {
+          latestStatus = tc.label || `Using ${tc.tool}...`;
+        }
+      } catch {}
+    }
+  }
 
   const statusMatches = [...raw.matchAll(/<!--MIKA_STATUS:([\s\S]*?)-->/g)];
   if (statusMatches.length > 0) {
@@ -61,38 +85,95 @@ async function streamSingleModelChat({
   model,
   apiKeys,
   internetEnabled,
+  useWebSearch = false,
+  mode = 'chat',
+  thinkMode = false,
+  activeSkill = null,
+  enabledTools = null,
+  forcedTool = null,
+  currentFile = null,
   signal,
   onStatus,
   onDelta
 }) {
-  const payload = {
-    message: prompt,
-    mode: 'chat',
-    internet_enabled: Boolean(internetEnabled),
-    useWebSearch: false,
-    isWebSearchAllowed: Boolean(internetEnabled),
-    history: [],
-    model: model.id,
-    modelId: model.id,
-    provider: model.isCloud && model.providerKey && model.providerKey !== 'auto' ? model.providerKey : undefined,
-    api_keys: apiKeys || {},
-    temperature: (() => {
-      try {
-        const t = parseFloat(localStorage.getItem('mika_temperature') || '0.7');
-        return Number.isNaN(t) ? 0.7 : Math.min(2.0, Math.max(0.0, t));
-      } catch {
-        return 0.7;
-      }
-    })(),
-    think_mode: false
-  };
+  const effectiveInternet = Boolean(internetEnabled);
+  const isWebSearchActive = Boolean(effectiveInternet && (useWebSearch || mode === 'research'));
+  const temperature = (() => {
+    try {
+      const t = parseFloat(localStorage.getItem('mika_temperature') || '0.7');
+      return Number.isNaN(t) ? 0.7 : Math.min(2.0, Math.max(0.0, t));
+    } catch {
+      return 0.7;
+    }
+  })();
+  const providerVal =
+    model.isCloud && model.providerKey && model.providerKey !== 'auto'
+      ? model.providerKey
+      : undefined;
 
-  const response = await fetch(`${API_BASE_URL}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal
-  });
+  let response;
+  if (currentFile instanceof File || currentFile instanceof Blob) {
+    const formData = new FormData();
+    formData.append('message', prompt);
+    formData.append('mode', mode || 'file');
+    formData.append('internet_enabled', String(effectiveInternet));
+    formData.append('useWebSearch', String(isWebSearchActive));
+    formData.append('isWebSearchAllowed', String(effectiveInternet));
+    formData.append('file', currentFile, currentFile.name || 'document');
+    formData.append('history', JSON.stringify([]));
+    formData.append('model', model.id);
+    formData.append('modelId', model.id);
+    if (providerVal) formData.append('provider', providerVal);
+    formData.append('api_keys', JSON.stringify(apiKeys || {}));
+    formData.append('temperature', String(temperature));
+    formData.append('think_mode', String(Boolean(thinkMode)));
+    if (activeSkill && activeSkill.instructions) {
+      formData.append(
+        'active_skill',
+        JSON.stringify({ name: activeSkill.name, instructions: activeSkill.instructions })
+      );
+    }
+    if (enabledTools) {
+      formData.append('enabled_tools', JSON.stringify(enabledTools));
+    }
+    if (forcedTool) {
+      formData.append('forced_tool', forcedTool);
+    }
+    response = await fetch(`${API_BASE_URL}/api/chat`, {
+      method: 'POST',
+      body: formData,
+      signal
+    });
+  } else {
+    const payload = {
+      message: prompt,
+      mode: mode || 'chat',
+      internet_enabled: effectiveInternet,
+      useWebSearch: isWebSearchActive,
+      isWebSearchAllowed: effectiveInternet,
+      file: currentFile && currentFile.data ? currentFile.data : null,
+      history: [],
+      model: model.id,
+      modelId: model.id,
+      provider: providerVal,
+      api_keys: apiKeys || {},
+      temperature,
+      think_mode: Boolean(thinkMode),
+      active_skill:
+        activeSkill && activeSkill.instructions
+          ? { name: activeSkill.name, instructions: activeSkill.instructions }
+          : null,
+      enabled_tools: enabledTools || null,
+      ...(forcedTool ? { forced_tool: forcedTool } : {})
+    };
+
+    response = await fetch(`${API_BASE_URL}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal
+    });
+  }
 
   if (!response.ok) {
     let errText = `Server error (${response.status})`;
@@ -177,18 +258,27 @@ export default function useCompareMode({
   apiKeys = {},
   backendKeyStatus = {},
   activeLlmModel = null,
-  internetEnabled = true
+  internetEnabled = true,
+  useWebSearch = false,
+  mode = 'chat',
+  thinkMode = false,
+  activeSkill = null,
+  enabledTools = null,
+  forcedTool = null,
+  selectedFile = null
 }) {
   const [isCompareMode, setIsCompareMode] = useState(false);
   const [compareViewMode, setCompareViewMode] = useState('compare'); // 'compare' | 'focus'
   const [focusedModelKey, setFocusedModelKey] = useState('');
   const [turns, setTurns] = useState([]);
+  const hasUserEditedSelectionRef = useRef(false);
   const [selectedModels, setSelectedModels] = useState(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length >= MIN_COMPARE_MODELS) {
+        if (Array.isArray(parsed)) {
+          hasUserEditedSelectionRef.current = true;
           return parsed.slice(0, MAX_COMPARE_MODELS).map(normalizeModelOption).filter(Boolean);
         }
       }
@@ -262,23 +352,28 @@ export default function useCompareMode({
     };
   }, [llmModelsCatalog, cloudModelsRegistry, syncedCloudModels, customCloudModels, llmDownloadStates, apiKeys, backendKeyStatus]);
 
-  // Seed default 2 models once availableModels loads if selection is empty
+  // Seed default 2 models once availableModels loads (only if user hasn't customized selection)
+  // Always exclude internal intent-router models from default auto-selection.
   useEffect(() => {
+    if (hasUserEditedSelectionRef.current) return;
     if (selectedModels.length >= MIN_COMPARE_MODELS) return;
     if (availableModels.all.length === 0) return;
 
+    const selectable = availableModels.all.filter((m) => !isIntentRouterModel(m));
+    if (selectable.length === 0) return;
+
     const initial = [];
     const addUnique = (m) => {
-      if (!m || initial.some((x) => x.key === m.key)) return;
+      if (!m || isIntentRouterModel(m) || initial.some((x) => x.key === m.key)) return;
       if (initial.length < MIN_COMPARE_MODELS) initial.push(m);
     };
 
     if (activeLlmModel && activeLlmModel.id && activeLlmModel.id !== 'auto') {
-      const match = availableModels.all.find((m) => m.id === activeLlmModel.id);
+      const match = selectable.find((m) => m.id === activeLlmModel.id);
       if (match) addUnique(match);
     }
 
-    availableModels.all.forEach(addUnique);
+    selectable.forEach(addUnique);
 
     if (initial.length > 0) {
       setSelectedModels(initial);
@@ -287,15 +382,18 @@ export default function useCompareMode({
 
   // Keep focusedModelKey valid
   useEffect(() => {
-    if (selectedModels.length === 0) return;
+    if (selectedModels.length === 0) {
+      if (focusedModelKey) setFocusedModelKey('');
+      return;
+    }
     if (!focusedModelKey || !selectedModels.some((m) => m.key === focusedModelKey)) {
       setFocusedModelKey(selectedModels[0].key);
     }
   }, [selectedModels, focusedModelKey]);
 
-  // Persist selected compare models
+  // Persist selected compare models (including empty array once user edits)
   useEffect(() => {
-    if (selectedModels.length >= MIN_COMPARE_MODELS) {
+    if (hasUserEditedSelectionRef.current || selectedModels.length >= MIN_COMPARE_MODELS) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(selectedModels));
       } catch {}
@@ -305,6 +403,7 @@ export default function useCompareMode({
   const addCompareModel = useCallback((model) => {
     const norm = normalizeModelOption(model);
     if (!norm) return;
+    hasUserEditedSelectionRef.current = true;
     setSelectedModels((prev) => {
       if (prev.length >= MAX_COMPARE_MODELS) return prev;
       if (prev.some((m) => m.key === norm.key)) return prev;
@@ -313,15 +412,14 @@ export default function useCompareMode({
   }, []);
 
   const removeCompareModel = useCallback((modelKey) => {
-    setSelectedModels((prev) => {
-      if (prev.length <= MIN_COMPARE_MODELS) return prev;
-      return prev.filter((m) => m.key !== modelKey);
-    });
+    hasUserEditedSelectionRef.current = true;
+    setSelectedModels((prev) => prev.filter((m) => m.key !== modelKey));
   }, []);
 
   const replaceCompareModel = useCallback((oldKey, nextModel) => {
     const norm = normalizeModelOption(nextModel);
     if (!norm) return;
+    hasUserEditedSelectionRef.current = true;
     setSelectedModels((prev) => {
       if (prev.some((m) => m.key === norm.key && m.key !== oldKey)) return prev;
       return prev.map((m) => (m.key === oldKey ? norm : m));
@@ -377,6 +475,13 @@ export default function useCompareMode({
           model,
           apiKeys,
           internetEnabled,
+          useWebSearch,
+          mode,
+          thinkMode,
+          activeSkill,
+          enabledTools,
+          forcedTool,
+          currentFile: selectedFile,
           signal: controller.signal,
           onStatus: (statusStr) => {
             if (!gotFirstToken) {
@@ -422,13 +527,13 @@ export default function useCompareMode({
         abortControllersRef.current.delete(controller);
       }
     },
-    [apiKeys, internetEnabled, updateTurnResponse]
+    [apiKeys, internetEnabled, useWebSearch, mode, thinkMode, activeSkill, enabledTools, forcedTool, selectedFile, updateTurnResponse]
   );
 
   const sendComparePrompt = useCallback(
     async (rawPrompt) => {
       const prompt = (rawPrompt || '').trim();
-      if (!prompt || selectedModels.length === 0) return;
+      if (!prompt || selectedModels.length < MIN_COMPARE_MODELS) return;
 
       cancelledRef.current = false;
       const turnId = `cmp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
