@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Sun, Moon, Monitor, Check, RefreshCw, Download, AlertCircle, WifiOff } from 'lucide-react';
-import { API_BASE_URL } from '../../utils/apiConfig';
+import { Sun, Moon, Monitor, Check } from 'lucide-react';
 import LanguageSelectDropdown from '../LanguageSelectDropdown';
 import MikaSelect from '../common/MikaSelect';
 
@@ -269,96 +268,17 @@ export default function GeneralTab({
       </div>
     </div>
 
-    {/* App Version & Updates */}
-    <AppVersionUpdateCard />
-    </div>
-  );
-}
-
-function AppVersionUpdateCard() {
-  const [checking, setChecking] = useState(false);
-  const [updateResult, setUpdateResult] = useState(null);
-
-  const handleCheckUpdate = async () => {
-    setChecking(true);
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/system/check-update`);
-      const data = await res.json();
-      setUpdateResult(data);
-    } catch {
-      setUpdateResult({
-        status: 'error',
-        current_version: '1.0.0',
-        message: 'Could not reach GitHub right now. Try again later.',
-      });
-    } finally {
-      setChecking(false);
-    }
-  };
-
-  return (
-    <div className="pt-4 border-t border-gray-200/80 dark:border-[#2a3038] space-y-2.5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[13.5px] font-semibold text-gray-900 dark:text-[#e6edf3]">
-            Mika AI v1.0.0
-          </span>
-          <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60">
-            Open Source
-          </span>
-        </div>
-        <button
-          type="button"
-          disabled={checking}
-          onClick={handleCheckUpdate}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-100 hover:bg-zinc-200/80 text-zinc-800 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-100 border border-zinc-200/80 dark:border-zinc-700 transition-colors cursor-pointer disabled:opacity-60 shrink-0"
-        >
-          <RefreshCw size={13} className={checking ? 'animate-spin' : ''} />
-          <span>{checking ? 'Checking…' : 'Check for Updates'}</span>
-        </button>
+    {/* App Version */}
+    <div className="pt-4 border-t border-gray-200/80 dark:border-[#2a3038]">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="text-[13.5px] font-semibold text-gray-900 dark:text-[#e6edf3]">
+          Mika AI v1.0.0
+        </span>
+        <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60">
+          Open Source
+        </span>
       </div>
-
-      {updateResult && (
-        <div className="text-xs">
-          {updateResult.status === 'up_to_date' && (
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300">
-              <Check size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>{updateResult.message || `You're on the latest version (v${updateResult.current_version || '1.0.0'})`}</span>
-            </div>
-          )}
-
-          {updateResult.status === 'update_available' && (
-            <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300/80 dark:border-emerald-700/60 text-emerald-900 dark:text-emerald-200">
-              <div className="min-w-0">
-                <span className="font-semibold">v{updateResult.latest_version} available</span>
-                <span className="text-emerald-700/80 dark:text-emerald-300/80 ml-1.5">
-                  (current: v{updateResult.current_version})
-                </span>
-              </div>
-              <a
-                href={updateResult.release_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors shrink-0"
-              >
-                <Download size={12} />
-                <span>Download Update →</span>
-              </a>
-            </div>
-          )}
-
-          {(updateResult.status === 'offline' || updateResult.status === 'error') && (
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-zinc-100/80 dark:bg-zinc-800/60 border border-zinc-200/80 dark:border-zinc-700/70 text-zinc-600 dark:text-zinc-300">
-              {updateResult.status === 'offline' ? (
-                <WifiOff size={13} className="shrink-0 text-zinc-500 dark:text-zinc-400" />
-              ) : (
-                <AlertCircle size={13} className="shrink-0 text-zinc-500 dark:text-zinc-400" />
-              )}
-              <span>{updateResult.message}</span>
-            </div>
-          )}
-        </div>
-      )}
+    </div>
     </div>
   );
 }

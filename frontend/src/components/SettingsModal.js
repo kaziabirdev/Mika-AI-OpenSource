@@ -103,7 +103,6 @@ export default function SettingsModal({
   triggerToast
 }) {
   const [showKeyVisibility, setShowKeyVisibility] = useState({});
-  const [updateStatus, setUpdateStatus] = useState("Check for Updates");
   const [showAllWallpapers, setShowAllWallpapers] = useState(false);
   const profileInputRef = useRef(null);
 
@@ -706,14 +705,6 @@ export default function SettingsModal({
     }
   };
 
-  const checkUpdate = () => {
-    setUpdateStatus("Checking...");
-    setTimeout(() => {
-      setUpdateStatus("You are up to date! ✅");
-      setTimeout(() => setUpdateStatus("Check for Updates"), 3000);
-    }, 1500);
-  };
-
   const onCoffeeClick = () => {
     if (handleCoffeeClick) {
       handleCoffeeClick();
@@ -930,8 +921,6 @@ export default function SettingsModal({
                         appVersion={appVersion || APP_VERSION}
                         logo={logo}
                         onCoffeeClick={onCoffeeClick}
-                        checkUpdate={checkUpdate}
-                        updateStatus={updateStatus}
                       />
                     </div>
                   </div>

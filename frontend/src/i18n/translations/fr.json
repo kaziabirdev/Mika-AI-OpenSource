@@ -121,7 +121,6 @@
     },
     "about": {
       "version": "Version",
-      "check_updates": "Vérifier les mises à jour",
       "developer": "Créé par Kazi Abir",
       "coffee_btn": "M'offrir un café"
     }

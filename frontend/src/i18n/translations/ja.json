@@ -121,7 +121,6 @@
     },
     "about": {
       "version": "バージョン",
-      "check_updates": "アップデートを確認",
       "developer": "開発者: Kazi Abir",
       "coffee_btn": "コーヒーをおごる"
     }

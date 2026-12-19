@@ -1,14 +1,12 @@
 import React from 'react';
-import { Heart, Mail, RefreshCw } from 'lucide-react';
+import { Heart, Mail } from 'lucide-react';
 import defaultLogo from '../../assets/logo.png';
 
 export default function AboutTab({
   t,
   appVersion = '1.0.0',
   logo = defaultLogo,
-  onCoffeeClick,
-  checkUpdate,
-  updateStatus = 'Check for Updates'
+  onCoffeeClick
 }) {
   return (
     <div className="space-y-5">
@@ -50,14 +48,6 @@ export default function AboutTab({
           <Mail size={12} /> trndggamers@gmail.com
         </div>
       </div>
-
-      <button 
-        type="button"
-        onClick={checkUpdate} 
-        className="w-full flex items-center justify-center gap-2 py-2.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-xl text-xs font-semibold text-gray-800 dark:text-gray-200 border border-transparent dark:border-gray-700 transition-colors cursor-pointer"
-      >
-        <RefreshCw size={14} className={updateStatus.includes("Checking") ? "animate-spin" : ""} /> {updateStatus === "Check for Updates" ? t('settings.about.check_updates', 'Check for Updates') : updateStatus}
-      </button>
     </div>
   );
 }

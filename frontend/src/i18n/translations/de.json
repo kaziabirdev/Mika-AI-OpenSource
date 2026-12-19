@@ -121,7 +121,6 @@
     },
     "about": {
       "version": "Version",
-      "check_updates": "Nach Updates suchen",
       "developer": "Erstellt von Kazi Abir",
       "coffee_btn": "Kauf mir einen Kaffee"
     }
