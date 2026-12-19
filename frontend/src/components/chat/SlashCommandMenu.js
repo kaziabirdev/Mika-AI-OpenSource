@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { WifiOff, Wrench } from 'lucide-react';
 
@@ -134,17 +134,18 @@ export default function SlashCommandMenu({
   onClose,
 }) {
   const listRef = useRef(null);
+  const menuRef = useRef(null);
   const items = useMemo(() => filterSlashCommands(query), [query]);
   const [pos, setPos] = useState(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) return;
     const updatePos = () => {
       const el = anchorRef?.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
       setPos({
-        left: Math.max(8, rect.left),
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.min(448, Math.max(260, rect.width)) - 8)),
         bottom: Math.max(8, window.innerHeight - rect.top + 8),
         width: Math.min(448, Math.max(260, rect.width)),
       });
@@ -159,6 +160,22 @@ export default function SlashCommandMenu({
   }, [isOpen, anchorRef]);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (e) => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(e.target) &&
+        anchorRef?.current &&
+        !anchorRef.current.contains(e.target)
+      ) {
+        onClose?.();
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [isOpen, anchorRef, onClose]);
+
+  useEffect(() => {
     if (!isOpen || !listRef.current) return;
     const activeEl = listRef.current.querySelector(`[data-slash-idx="${selectedIndex}"]`);
     if (activeEl && typeof activeEl.scrollIntoView === 'function') {
@@ -170,6 +187,7 @@ export default function SlashCommandMenu({
 
   const menuNode = (
     <div
+      ref={menuRef}
       role="listbox"
       aria-label="In-Chat Tools"
       style={
@@ -177,23 +195,23 @@ export default function SlashCommandMenu({
           ? { position: 'fixed', left: `${pos.left}px`, bottom: `${pos.bottom}px`, width: `${pos.width}px` }
           : undefined
       }
-      className={`${pos ? '' : 'absolute bottom-full left-0 mb-2 w-full max-w-md'} rounded-2xl border border-[var(--mika-border)] bg-[var(--mika-surface)] shadow-xl overflow-hidden z-[70]`}
+      className={`${pos ? '' : 'absolute bottom-full left-0 mb-2 w-full max-w-md'} rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#1a1d24] shadow-2xl overflow-hidden z-[9999] select-none`}
     >
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--mika-border)] bg-[var(--mika-surface-2)]/70">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--mika-text-muted)]">
-          <Wrench size={11} />
+      <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#14171d]">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+          <Wrench size={11} className="text-emerald-600 dark:text-emerald-400" />
           In-Chat Tools
         </span>
         <button
           type="button"
           onClick={onClose}
-          className="text-[10px] text-[var(--mika-text-muted)] hover:text-[var(--mika-text)] cursor-pointer"
+          className="text-[10px] text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 cursor-pointer"
         >
           Esc to close
         </button>
       </div>
 
-      <div ref={listRef} className="max-h-64 overflow-y-auto p-1.5 space-y-0.5">
+      <div ref={listRef} className="max-h-64 overflow-y-auto p-1.5 space-y-0.5 bg-white dark:bg-[#1a1d24] composer-scrollbar">
         {items.map((item, idx) => {
           const disabled = !internetEnabled && !item.offlineCapable;
           const isSelected = idx === selectedIndex;
@@ -209,10 +227,10 @@ export default function SlashCommandMenu({
               onClick={() => !disabled && onSelect && onSelect(item)}
               className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left transition-colors ${
                 disabled
-                  ? 'opacity-45 cursor-not-allowed'
+                  ? 'opacity-45 cursor-not-allowed text-slate-400'
                   : isSelected
-                    ? 'bg-emerald-500/15 text-[var(--mika-text)]'
-                    : 'hover:bg-[var(--mika-surface-2)] text-[var(--mika-text)] cursor-pointer'
+                    ? 'bg-emerald-500/15 dark:bg-emerald-500/20 text-slate-900 dark:text-slate-100 cursor-pointer'
+                    : 'hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-100 cursor-pointer'
               }`}
             >
               <div className="min-w-0 flex-1">
@@ -220,9 +238,9 @@ export default function SlashCommandMenu({
                   <code className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400">
                     {item.command}
                   </code>
-                  <span className="text-xs font-medium truncate">{item.label}</span>
+                  <span className="text-xs font-medium truncate text-slate-900 dark:text-slate-100">{item.label}</span>
                 </div>
-                <p className="text-[11px] text-[var(--mika-text-muted)] truncate mt-0.5">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                   {item.description}
                 </p>
               </div>

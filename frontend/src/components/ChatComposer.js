@@ -667,10 +667,10 @@ export default function ChatComposer({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 6, scale: 0.98 }}
               transition={{ duration: 0.12 }}
-              className={`absolute bottom-full left-0 mb-2 w-[260px] rounded-2xl p-1.5 z-50 shadow-2xl border select-none ${
+              className={`absolute bottom-full left-0 mb-2 w-[260px] rounded-2xl p-1.5 z-[9999] shadow-2xl border select-none ${
                 hasWallpaper
-                  ? 'bg-white/95 dark:bg-black/80 backdrop-blur-xl border-gray-200/80 dark:border-white/20'
-                  : 'bg-white/95 dark:bg-[#161b22]/95 backdrop-blur-xl border-slate-200/90 dark:border-slate-800'
+                  ? 'bg-white dark:bg-[#1a1d24] border-gray-200 dark:border-white/20'
+                  : 'bg-white dark:bg-[#1a1d24] border-slate-200 dark:border-slate-700/80'
               }`}
             >
               <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -726,10 +726,10 @@ export default function ChatComposer({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 6, scale: 0.97 }}
               transition={{ duration: 0.14 }}
-              className={`absolute bottom-full left-0 sm:left-10 mb-2 min-w-[260px] w-max max-w-[min(340px,calc(100vw-2rem))] rounded-2xl p-2 z-50 shadow-2xl border select-none ${
+              className={`absolute bottom-full left-0 sm:left-10 mb-2 min-w-[260px] w-max max-w-[min(340px,calc(100vw-2rem))] rounded-2xl p-2 z-[9999] shadow-2xl border select-none ${
                 hasWallpaper
-                  ? 'bg-white/95 dark:bg-black/80 backdrop-blur-xl border-gray-200/80 dark:border-white/20'
-                  : 'bg-white/95 dark:bg-[#161b22]/95 backdrop-blur-xl border-slate-200/90 dark:border-slate-800'
+                  ? 'bg-white dark:bg-[#1a1d24] border-gray-200 dark:border-white/20'
+                  : 'bg-white dark:bg-[#1a1d24] border-slate-200 dark:border-slate-700/80'
               }`}
             >
               <div className="px-2.5 py-1 flex items-center justify-between gap-2">
