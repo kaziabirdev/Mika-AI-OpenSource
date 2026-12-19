@@ -579,24 +579,26 @@ export default function StudioMentionMenu({
       const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
 
       if (openDownward) {
-        const top = Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 180));
+        const availableHeight = Math.max(240, window.innerHeight - (rect.bottom + 8) - 16);
+        const top = Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 200));
         setPos({
           direction: 'down',
           left,
           top,
           bottom: undefined,
           width,
-          maxHeight: Math.min(340, Math.max(160, window.innerHeight - top - 16))
+          bodyHeight: Math.min(304, Math.max(200, availableHeight - 84))
         });
       } else {
-        const bottom = Math.max(8, Math.min(window.innerHeight - rect.top + 8, window.innerHeight - 180));
+        const availableHeight = Math.max(240, spaceAbove - 20);
+        const bottom = Math.max(8, Math.min(window.innerHeight - rect.top + 8, window.innerHeight - 200));
         setPos({
           direction: 'up',
           left,
           top: undefined,
           bottom,
           width,
-          maxHeight: Math.min(340, Math.max(160, spaceAbove - 20))
+          bodyHeight: Math.min(304, Math.max(200, availableHeight - 84))
         });
       }
     };
@@ -608,7 +610,13 @@ export default function StudioMentionMenu({
       window.removeEventListener('resize', updatePos);
       window.removeEventListener('scroll', updatePos, true);
     };
-  }, [isOpen, anchorRef, items.length]);
+  }, [isOpen, anchorRef]);
+
+  useEffect(() => {
+    if (listRef.current) {
+      listRef.current.scrollTop = 0;
+    }
+  }, [activeCategory]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -665,14 +673,14 @@ export default function StudioMentionMenu({
             width: `${pos.width}px`,
             transformOrigin: isDown ? 'top center' : 'bottom center'
           }}
-          className={`rounded-2xl border shadow-2xl overflow-hidden z-[9999] select-none ${
+          className={`flex flex-col rounded-2xl border shadow-2xl overflow-hidden z-[9999] select-none ${
             hasWallpaper
               ? 'bg-white/95 dark:bg-[#0d1320]/92 backdrop-blur-xl border-gray-200/80 dark:border-white/15'
               : 'bg-white/98 dark:bg-[#111827]/98 backdrop-blur-xl border-slate-200/90 dark:border-slate-800'
           }`}
         >
           {/* Compact Header */}
-          <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[var(--color-border)] bg-slate-50/80 dark:bg-slate-900/60">
+          <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-2 border-b border-[var(--color-border)] bg-slate-50/80 dark:bg-slate-900/60">
             <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-700 dark:text-slate-200">
               <AtSign size={12.5} className="text-emerald-600 dark:text-emerald-400" />
               <span>Studio Tools</span>
@@ -688,7 +696,7 @@ export default function StudioMentionMenu({
           </div>
 
           {/* Category Filter Pills */}
-          <div className="flex items-center gap-1 px-2.5 py-2 border-b border-[var(--color-border)] overflow-x-auto bg-slate-50/40 dark:bg-slate-900/30">
+          <div className="shrink-0 flex items-center gap-1 px-2.5 py-2 border-b border-[var(--color-border)] overflow-x-auto bg-slate-50/40 dark:bg-slate-900/30">
             {FILTER_PILLS.map((pill) => {
               const isActive = !hasQuery && activeCategory === pill.id;
               return (
@@ -713,18 +721,23 @@ export default function StudioMentionMenu({
             )}
           </div>
 
-          {/* Responsive 2-Column Modern Card Grid */}
+          {/* Responsive 2-Column Modern Card Grid (Fixed Height to Prevent Layout Shift) */}
           <div
             ref={listRef}
-            style={{ maxHeight: `${Math.max(160, Math.min(340, pos.maxHeight - 80))}px` }}
-            className="overflow-y-auto p-2 composer-scrollbar"
+            style={{
+              height: `${pos.bodyHeight}px`,
+              scrollbarGutter: 'stable'
+            }}
+            className="flex-none overflow-y-auto p-2 composer-scrollbar"
           >
             {items.length === 0 ? (
-              <div className="px-3 py-8 text-center text-xs text-slate-400">
-                No studio tool matches <span className="font-mono">@{query}</span>
+              <div className="h-full flex items-center justify-center px-3 text-center text-xs text-slate-400">
+                <span>
+                  No studio tool matches <span className="font-mono">@{query}</span>
+                </span>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 content-start items-start">
                 {items.map((item, idx) => {
                   const Icon = STUDIO_MENTION_ICON_MAP[item.iconName] || Sparkles;
                   const disabled = !internetEnabled && !item.offlineCapable;
