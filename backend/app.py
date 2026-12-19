@@ -87,6 +87,7 @@ from routes.eval_suite_routes import eval_suite_bp
 from routes.doc_parser_routes import doc_parser_bp
 from routes.openai_gateway_routes import openai_gateway_bp
 from routes.engine_manager_routes import engine_manager_bp
+from routes.desktop_routes import desktop_bp
 from services.scheduler_service import start_scheduler
 
 # Serve the React production bundle's compiled JS/CSS from frontend/build/static.
@@ -135,6 +136,7 @@ app.register_blueprint(eval_suite_bp)
 app.register_blueprint(doc_parser_bp)
 app.register_blueprint(openai_gateway_bp)
 app.register_blueprint(engine_manager_bp)
+app.register_blueprint(desktop_bp)
 start_scheduler()
 
 # Auto-initialize active LLM (Phi-4) on startup only if explicitly enabled, downloaded, and hardware-compatible

@@ -26,7 +26,8 @@ import {
   Plug,
   WifiOff,
   AtSign,
-  PenTool
+  PenTool,
+  MousePointerClick
 } from 'lucide-react';
 
 export const STUDIO_MENTION_ICON_MAP = {
@@ -36,6 +37,7 @@ export const STUDIO_MENTION_ICON_MAP = {
   Globe,
   Bot,
   PenTool,
+  MousePointerClick,
   Network,
   Database,
   FileText,
@@ -160,6 +162,24 @@ export const STUDIO_MENTION_ITEMS = [
     accent: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/15',
     chipClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
     placeholder: 'Give the browser agent a web task...',
+    needsWorkspace: false
+  },
+  {
+    id: 'desktop_control',
+    kind: 'tool',
+    mode: 'chat',
+    toolId: 'desktop_control',
+    studioId: 'desktop_control',
+    command: '@desktop',
+    label: 'Desktop Control',
+    category: 'core',
+    description: 'Control desktop apps with screen vision & safe clicks.',
+    keywords: ['desktop', 'deskdive', 'gui', 'mouse', 'click', 'screen', 'os', 'computer'],
+    offlineCapable: true,
+    iconName: 'MousePointerClick',
+    accent: 'text-cyan-600 dark:text-cyan-400 bg-cyan-500/15',
+    chipClass: 'bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 border-cyan-500/30',
+    placeholder: 'Describe the desktop task for DeskDive...',
     needsWorkspace: false
   },
   {

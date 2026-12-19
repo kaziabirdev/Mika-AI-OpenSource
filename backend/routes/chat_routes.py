@@ -409,6 +409,55 @@ def chat():
             for net_key in ('web_search', 'live_browser', 'browser_agent', 'url_reader'):
                 effective_enabled_tools[net_key] = False
 
+        # Explicit @desktop (DeskDive Cross-Platform Desktop Control)
+        if mode == 'chat' and forced_tool == 'desktop_control':
+            def stream_desktop_control():
+                try:
+                    from services.deskdive_manager import deskdive_client, get_deskdive_binary_path
+                    exe = get_deskdive_binary_path()
+                    if not exe:
+                        yield (
+                            "<!--MIKA_STREAM_START-->\n"
+                            "DeskDive is not installed yet. Click **Install Binary** in the `@desktop` tool status "
+                            "or run `POST /api/desktop/install` to set up cross-platform Desktop Control."
+                        )
+                        return
+
+                    # Check Vision/multimodal capability before attempting screen observation/control
+                    sel_lower = str(selected_model or '').lower()
+                    is_vision_model = any(
+                        tok in sel_lower
+                        for tok in ('gemini', 'gpt-4', 'gpt-5', 'claude', 'vision', 'llava', 'qwen-vl', 'qwen2-vl', 'qwen2.5-vl', 'vl', 'pixtral', 'multimodal')
+                    )
+                    if not is_vision_model:
+                        yield (
+                            "<!--MIKA_STREAM_START-->\n"
+                            f"**Desktop Control (`@desktop`) requires a Vision-capable model**, but `{selected_model}` is text-only.\n\n"
+                            "Please switch to a Vision-capable model (e.g., Gemini, OpenAI GPT-4o/4.1, Claude, or a local VLM) and try again."
+                        )
+                        return
+
+                    yield "<!--MIKA_STREAM_START-->\n<!--MIKA_STATUS:Observing desktop...-->\n"
+                    deskdive_client.start(exe)
+                    if state_svc.stop_signal:
+                        deskdive_client.stop_session()
+                        yield "Desktop Control stopped."
+                        return
+                    obs = deskdive_client.call_tool('desktop_observe', {})
+                    if obs.get('error'):
+                        yield f"DeskDive reported an error while observing the desktop: {obs['error']}"
+                        return
+                    yield (
+                        "DeskDive desktop observation completed safely.\n\n"
+                        "Ready to proceed with your task under DeskDive's local confirmation gate."
+                    )
+                except Exception as desk_err:
+                    yield f"Desktop Control encountered an issue: {desk_err}"
+                finally:
+                    state_svc.is_processing = False
+
+            return Response(stream_with_context(stream_desktop_control()), mimetype='text/plain')
+
         # Explicit @ Studio Tool / / slash command execution ONLY (no tiny-router hijacking)
         intent_decision = {'tool': 'none', 'args': {}, 'reason': 'Main-model-first direct chat'}
         if mode == 'chat' and forced_tool and not extracted_text:
