@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -554,34 +554,39 @@ export default function StudioMentionMenu({
     })).filter((g) => g.entries.length > 0);
   }, [items]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) return;
     const updatePos = () => {
-      const el = anchorRef?.current;
+      const el =
+        anchorRef?.current ||
+        (typeof document !== 'undefined' ? document.querySelector('.mika-composer-textarea') : null);
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
       const openDownward = spaceBelow >= 280;
       const width = Math.min(480, Math.max(280, rect.width));
       const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
 
       if (openDownward) {
+        const top = Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 160));
         setPos({
           direction: 'down',
           left,
-          top: rect.bottom + 8,
+          top,
           bottom: undefined,
           width,
-          maxHeight: Math.min(340, Math.max(180, spaceBelow - 20))
+          maxHeight: Math.min(340, Math.max(160, window.innerHeight - top - 16))
         });
       } else {
+        const bottom = Math.max(8, Math.min(window.innerHeight - rect.top + 8, window.innerHeight - 160));
         setPos({
           direction: 'up',
           left,
           top: undefined,
-          bottom: Math.max(8, window.innerHeight - rect.top + 8),
+          bottom,
           width,
-          maxHeight: Math.min(340, Math.max(180, rect.top - 20))
+          maxHeight: Math.min(340, Math.max(160, spaceAbove - 20))
         });
       }
     };
@@ -649,7 +654,7 @@ export default function StudioMentionMenu({
             width: `${pos.width}px`,
             transformOrigin: isDown ? 'top left' : 'bottom left'
           }}
-          className={`rounded-2xl border shadow-2xl overflow-hidden z-[80] select-none ${
+          className={`rounded-2xl border shadow-2xl overflow-hidden z-[9999] select-none ${
             hasWallpaper
               ? 'bg-white/95 dark:bg-[#0d1320]/90 backdrop-blur-xl border-gray-200/80 dark:border-white/15'
               : 'bg-white/98 dark:bg-[#111827]/98 backdrop-blur-xl border-slate-200/90 dark:border-slate-800'

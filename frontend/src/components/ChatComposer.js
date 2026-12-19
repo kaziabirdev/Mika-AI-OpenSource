@@ -846,6 +846,7 @@ export default function ChatComposer({
 
         {/* Two-Row Composer Card */}
         <div
+          ref={composerBoxRef}
           className={`relative flex flex-col transition-all duration-200 rounded-[24px] overflow-hidden composer-hover-container focus-within:border-emerald-500/50 ${
             isDragging
               ? 'border-2 border-dashed border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/35 ring-4 ring-emerald-500/15'
