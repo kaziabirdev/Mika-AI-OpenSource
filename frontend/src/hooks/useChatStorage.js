@@ -402,13 +402,13 @@ export default function useChatStorage({ onResetMode, onResetInputs } = {}) {
     return seeded;
   }, [exitTemporaryMode, onResetMode]);
 
-  const updateMessages = useCallback((newMsgs) => {
-    if (isTemporaryMode) {
+  const updateMessagesForChat = useCallback((targetChatId, newMsgs) => {
+    if (isTemporaryMode && targetChatId === activeChatId) {
       setTemporaryMessages(prev => (typeof newMsgs === 'function' ? newMsgs(prev || []) : newMsgs));
       return;
     }
     setChats(prev => (prev || []).map(c => {
-      if (c.id === activeChatId) {
+      if (c.id === targetChatId) {
         return {
           ...c,
           messages: typeof newMsgs === 'function' ? newMsgs(c.messages || []) : newMsgs
@@ -417,6 +417,10 @@ export default function useChatStorage({ onResetMode, onResetInputs } = {}) {
       return c;
     }));
   }, [isTemporaryMode, activeChatId]);
+
+  const updateMessages = useCallback((newMsgs) => {
+    updateMessagesForChat(activeChatId, newMsgs);
+  }, [updateMessagesForChat, activeChatId]);
 
   const createProject = useCallback((name, color = 'emerald') => {
     const trimmed = String(name || '').trim();
@@ -496,6 +500,7 @@ export default function useChatStorage({ onResetMode, onResetInputs } = {}) {
     createNewChatInProject,
     openChatWithSeed,
     updateMessages,
+    updateMessagesForChat,
     generateSmartChatTitle,
     deriveChatTitleFromMessages
   };

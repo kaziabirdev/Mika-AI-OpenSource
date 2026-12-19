@@ -745,7 +745,15 @@ def chat():
                 else:
                     yield "<!--MIKA_STATUS:Thinking...-->\n"
 
-                with llm_inference_lock:
+                acquired_local_lock = llm_inference_lock.acquire(blocking=False)
+                if not acquired_local_lock:
+                    yield "<!--MIKA_STATUS:Waiting for another local chat to finish...-->\n"
+                    while not acquired_local_lock:
+                        if state_svc.stop_signal:
+                            return
+                        acquired_local_lock = llm_inference_lock.acquire(timeout=0.25)
+
+                try:
                     active_llm, load_err = get_or_load_llm(selected_model)
                     if active_llm is None:
                         err_msg = f"\n\n[Error: {load_err or 'Model weights not found. Please download the model first.'}]"
@@ -795,6 +803,9 @@ def chat():
                     if not has_tokens and not state_svc.stop_signal:
                         yield "I am ready. How can I assist you today?"
                     return
+                finally:
+                    if acquired_local_lock:
+                        llm_inference_lock.release()
             except (Exception, BaseException) as e:
                 print(f"❌ Chat generation error: {e}")
                 yield f"\n\n[Error: Inference pipeline exception - {str(e)}]"

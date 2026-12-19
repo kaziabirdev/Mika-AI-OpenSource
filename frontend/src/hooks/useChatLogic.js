@@ -156,7 +156,21 @@ export function useChatLogic({
   const [editingMessage, setEditingMessage] = useState(null);
 
   const fileInputRef = useRef(null);
-  const abortControllerRef = useRef(null);
+  const activeStreamsRef = useRef(new Map());
+  const [streamingChatIds, setStreamingChatIds] = useState(() => new Set());
+  const activeChatIdRef = useRef(null);
+
+  const markChatStreaming = useCallback((chatId, entry) => {
+    if (!chatId) return;
+    activeStreamsRef.current.set(chatId, entry);
+    setStreamingChatIds(new Set(activeStreamsRef.current.keys()));
+  }, []);
+
+  const clearChatStreaming = useCallback((chatId) => {
+    if (!chatId) return;
+    activeStreamsRef.current.delete(chatId);
+    setStreamingChatIds(new Set(activeStreamsRef.current.keys()));
+  }, []);
 
   // Hook 1: Storage & Chat Persistence
   const {
@@ -183,6 +197,7 @@ export function useChatLogic({
     createNewChatInProject,
     openChatWithSeed,
     updateMessages,
+    updateMessagesForChat,
     deriveChatTitleFromMessages
   } = useChatStorage({
     onResetMode: () => {
@@ -399,18 +414,26 @@ export function useChatLogic({
     onRefreshModelHealth
   });
 
+  useEffect(() => {
+    activeChatIdRef.current = activeChatId;
+  }, [activeChatId]);
+
   const handleStop = async () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
+    const targetId = activeChatIdRef.current || activeChatId;
+    const activeEntry = targetId ? activeStreamsRef.current.get(targetId) : null;
+    if (activeEntry?.controller) {
+      activeEntry.controller.abort();
+      clearChatStreaming(targetId);
     }
     if (typeof stopSpeaking === 'function') {
       stopSpeaking();
     }
-    setIsLoading(false);
-    setIsThinking(false);
-    setProgress(0);
-    setLoadingText("Stopped");
+    if (activeStreamsRef.current.size === 0) {
+      setIsLoading(false);
+      setIsThinking(false);
+      setProgress(0);
+      setLoadingText("Stopped");
+    }
     try { await fetch(`${API_BASE_URL}/stop`, { method: 'POST' }); } catch (e) {}
   };
 
@@ -458,13 +481,21 @@ export function useChatLogic({
   };
 
   const processRequest = async (text, currentMode, currentRatio, currentImage, currentFile, historyToUse, fromVoice = false, forceWebSearch = false, currentFirstFrame = null, currentLastFrame = null, overrideModel = null) => {
-    setIsLoading(true);
-    setIsThinking(true);
-    abortControllerRef.current = new AbortController();
-    const signal = abortControllerRef.current.signal;
+    const streamChatId = activeChatId;
+    const streamController = new AbortController();
+    const signal = streamController.signal;
     const effModel = overrideModel || activeLlmModel;
     const effModelId = overrideModel?.id || activeLlmId || 'phi-4';
     const effModelName = effModel?.name || effModelId || 'Phi-4';
+    const scopedUpdateMessages = (updater) => updateMessagesForChat(streamChatId, updater);
+
+    markChatStreaming(streamChatId, {
+      controller: streamController,
+      startedAt: Date.now(),
+      modelId: effModelId
+    });
+    setIsLoading(true);
+    setIsThinking(true);
 
     try {
       if (currentMode === 'image') {
@@ -531,20 +562,20 @@ export function useChatLogic({
           thinkMode: supportsToggleableThinking(effModelId) ? thinkMode : false,
           signal,
           modelOverride: overrideModel,
-          forcedTool: forcedTool?.toolId || null
+          forcedTool: forcedTool?.toolId || null,
+          targetChatId: streamChatId,
+          updateMessagesOverride: scopedUpdateMessages
         });
         setForcedTool(null);
       }
     } catch (error) { 
       console.error("Error in processRequest:", error);
       if (onRefreshModelHealth) onRefreshModelHealth();
-      setIsThinking(false);
-      setIsLoading(false); 
       if (error.name !== 'AbortError') { 
         const rawErr = error.message || (typeof error === 'string' ? error : "Something went wrong.");
         const formatted = formatCleanApiError(rawErr, effModelName);
         const errorMeta = { summary: formatted.summary, raw: formatted.raw, model: effModelName, model_id: effModelId };
-        updateMessages(prev => {
+        scopedUpdateMessages(prev => {
           const msgs = prev || [];
           if (msgs.length > 0 && msgs[msgs.length - 1].role === 'ai' && !msgs[msgs.length - 1].content) {
             const other = msgs.slice(0, -1);
@@ -572,6 +603,12 @@ export function useChatLogic({
         }); 
         if (fromVoice && isVoiceOpen && typeof speakText === 'function') speakText("Error occurred."); 
       } 
+    } finally {
+      clearChatStreaming(streamChatId);
+      if (activeStreamsRef.current.size === 0) {
+        setIsThinking(false);
+        setIsLoading(false);
+      }
     }
   };
 
@@ -731,7 +768,8 @@ export function useChatLogic({
     isDeepResearchMode,
     input,
     setInput,
-    isLoading,
+    isLoading: Boolean(activeChatId ? streamingChatIds.has(activeChatId) : isLoading),
+    streamingChatIds,
     setIsLoading,
     isThinking,
     setIsThinking,

@@ -40,8 +40,12 @@ export default function useChatStream({
     thinkMode = false,
     signal,
     modelOverride = null,
-    forcedTool = null
+    forcedTool = null,
+    targetChatId = null,
+    updateMessagesOverride = null
   }) => {
+    const streamChatId = targetChatId || activeChatId;
+    const scopedUpdateMessages = typeof updateMessagesOverride === 'function' ? updateMessagesOverride : updateMessages;
     setIsActivelySearching(false);
     setEstimatedDuration(12);
     const effModel = modelOverride || activeLlmModel;
@@ -243,7 +247,7 @@ export default function useChatStream({
         clearTimeout(warmUpTimer);
         setIsThinking(false);
         setIsLoading(false);
-        updateMessages(prev => [...(prev || []), { 
+        scopedUpdateMessages(prev => [...(prev || []), { 
           role: 'ai', 
           sender: 'ai', 
           actionRequired: 'enable_web_search',
@@ -262,7 +266,7 @@ export default function useChatStream({
     const reader = response.body.getReader(); 
     const decoder = new TextDecoder();
     const currentAiMsgId = `ai-${Date.now()}`;
-    updateMessages(prev => [...prev, { 
+    scopedUpdateMessages(prev => [...prev, { 
       id: currentAiMsgId,
       role: 'ai', 
       sender: 'ai', 
@@ -538,7 +542,7 @@ export default function useChatStream({
           setIsActivelySearching(false);
         }
         fullResponse += chunk; 
-        updateMessages(prev => { 
+        scopedUpdateMessages(prev => { 
           const msgs = prev || [];
           if (msgs.length === 0) return [{ 
             role: 'ai', 
@@ -647,7 +651,7 @@ export default function useChatStream({
 
     // Auto-title conversation after the first reply arrives
     setChats(prevChats => (prevChats || []).map(c => {
-      if (c.id === activeChatId) {
+      if (c.id === streamChatId) {
         const currentT = (c.title || "").toLowerCase().trim();
         const isGeneric = !c.title || currentT === 'new chat' || currentT === 'new conversation' || currentT === 'hi' || currentT === 'hello';
         if (isGeneric && fullResponse && fullResponse.length > 0) {

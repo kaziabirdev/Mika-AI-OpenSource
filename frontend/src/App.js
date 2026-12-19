@@ -719,6 +719,7 @@ function App() {
         setChats={chat.setChats}
         projects={chat.projects}
         activeChatId={chat.activeChatId}
+        streamingChatIds={chat.streamingChatIds}
         setActiveChatId={(id) => {
           setActiveView('chat');
           chat.setActiveChatId(id);
@@ -975,6 +976,7 @@ function App() {
                   activeChat={chat.activeChat}
                   messages={chat.activeChat?.messages}
                   activeChatId={chat.activeChatId}
+        streamingChatIds={chat.streamingChatIds}
                   isLoading={chat.isLoading}
                   loadingText={chat.loadingText}
                   activeLlmModel={models.activeLlmModel}

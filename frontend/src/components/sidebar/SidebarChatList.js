@@ -103,6 +103,7 @@ export default function SidebarChatList({
   hasWallpaper,
   activeView,
   activeChatId,
+  streamingChatIds = null,
   setActiveChatId,
   filteredChats,
   pinnedChats,
@@ -133,6 +134,7 @@ export default function SidebarChatList({
 }) {
   const renderChatItem = (c) => {
     const isActive = activeView === 'chat' && c.id === activeChatId;
+    const isStreaming = Boolean(streamingChatIds && typeof streamingChatIds.has === 'function' && streamingChatIds.has(c.id));
     const isRenaming = renamingId === c.id;
     const isMenuOpen = menuState?.chatId === c.id;
 
@@ -206,6 +208,16 @@ export default function SidebarChatList({
               })()}
             </span>
             <div className="shrink-0 flex items-center justify-end gap-0.5">
+              {isStreaming && (
+                <span
+                  title="Generating response..."
+                  aria-label="Generating response"
+                  className="relative flex h-2 w-2 mr-1 shrink-0"
+                >
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                </span>
+              )}
               {c.locked && (
                 <span
                   className="flex items-center justify-center w-4 h-6 text-amber-500/85 dark:text-amber-400/85"

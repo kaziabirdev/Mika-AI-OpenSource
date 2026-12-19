@@ -41,6 +41,7 @@ export default function Sidebar({
   setChats,
   projects = [],
   activeChatId,
+  streamingChatIds = null,
   setActiveChatId,
   createNewChat,
   deleteChat,
@@ -775,6 +776,7 @@ export default function Sidebar({
               hasWallpaper={hasWallpaper}
               activeView={activeView}
               activeChatId={activeChatId}
+          streamingChatIds={streamingChatIds}
               setActiveChatId={setActiveChatId}
               filteredChats={filteredChats}
               pinnedChats={pinnedChats}
