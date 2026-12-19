@@ -78,6 +78,9 @@ export function useLlmDownloads({
 
                 const isCurrentlyActiveStream = Boolean(llmAbortControllersRef.current[mId]);
                 const isServerDownloading = Boolean(info.is_downloading);
+                const isServerQueued = Boolean(info.is_queued);
+                const queuePosition = Number(info.queue_position || 0);
+                const hasPartial = Boolean(info.has_partial || info.partial_bytes > 0);
 
                 if (info.downloaded) {
                   const sizeLabel = `${info.size_gb || 9.0} GB`;
@@ -88,6 +91,29 @@ export function useLlmDownloads({
                     downloaded: sizeLabel,
                     total: sizeLabel,
                     error: null,
+                    has_partial: false,
+                    queue_position: 0,
+                    compatible: isSupported,
+                    lock_reason: reason,
+                    incompatibility_reason: reason,
+                    runs_on: runsOn,
+                    speed_badge: speedBadge,
+                    estimated_ram_gb: estimatedRamGb,
+                    safe_ram_budget_gb: safeRamBudgetGb,
+                    is_supported: isSupported,
+                    unsupported_reason: reason,
+                    min_ram_gb: minRam,
+                    requires_gpu: reqGpu,
+                    min_vram_gb: minVram
+                  };
+                } else if (isServerQueued) {
+                  updated[mId] = {
+                    ...(updated[mId] || {}),
+                    status: 'queued',
+                    queue_position: queuePosition || 1,
+                    speed: `Queued (#${queuePosition || 1})`,
+                    has_partial: hasPartial,
+                    partial_bytes: info.partial_bytes || 0,
                     compatible: isSupported,
                     lock_reason: reason,
                     incompatibility_reason: reason,
@@ -105,6 +131,12 @@ export function useLlmDownloads({
                   updated[mId] = {
                     ...(updated[mId] || {}),
                     status: 'downloading',
+                    queue_position: 0,
+                    percent: info.download_percent ?? updated[mId]?.percent ?? 0,
+                    speed: info.download_speed || updated[mId]?.speed || 'Downloading...',
+                    downloaded: info.download_downloaded || updated[mId]?.downloaded || '',
+                    total: info.download_total || updated[mId]?.total || '',
+                    has_partial: hasPartial,
                     compatible: isSupported,
                     lock_reason: reason,
                     incompatibility_reason: reason,
@@ -118,7 +150,7 @@ export function useLlmDownloads({
                     requires_gpu: reqGpu,
                     min_vram_gb: minVram
                   };
-                } else if (info.partial_bytes > 0) {
+                } else if (hasPartial) {
                   const totalBytesGuess = (Number(info.size_gb || 0) > 0 ? Number(info.size_gb) : 9.0) * (1024 ** 3);
                   const pct = Math.min(99, Math.round((info.partial_bytes / totalBytesGuess) * 100));
                   const dlMb = Math.round(info.partial_bytes / (1024 ** 2));
@@ -129,7 +161,9 @@ export function useLlmDownloads({
                     speed: '',
                     downloaded: `${dlMb} MB`,
                     total: `${info.size_gb || 3.1} GB`,
+                    has_partial: true,
                     partial_bytes: info.partial_bytes,
+                    queue_position: 0,
                     error: null,
                     compatible: isSupported,
                     lock_reason: reason,
@@ -315,6 +349,28 @@ export function useLlmDownloads({
               setOfflineRouterGuardModel(null);
             }
             return true;
+          }
+
+          if (data.status === 'queued') {
+            const qPos = Number(data.queue_position || 1);
+            setLlmDownloadStates(prev => {
+              const next = {
+                ...prev,
+                [modelId]: {
+                  ...(prev[modelId] || {}),
+                  status: 'queued',
+                  queue_position: qPos,
+                  percent: data.percent ?? prev[modelId]?.percent ?? 0,
+                  speed: data.speed || `Queued (#${qPos})`,
+                  total: data.total || nominalTotal,
+                  partial_bytes: data.partial_bytes ?? prev[modelId]?.partial_bytes ?? 0,
+                  error: null
+                }
+              };
+              try { localStorage.setItem('mika_llm_downloads', JSON.stringify(next)); } catch (_) {}
+              return next;
+            });
+            return false;
           }
 
           if (data.status === 'paused') {

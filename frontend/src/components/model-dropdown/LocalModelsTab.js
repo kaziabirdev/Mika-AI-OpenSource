@@ -53,6 +53,9 @@ function LocalModelRow({
   const isActive = isSelected && isInstalled;
   const reason = getLocalModelReason(m);
   const dlState = llmDownloadStates[m.id];
+  const isQueued = dlState?.status === 'queued';
+  const queuePos = Number(dlState?.queue_position || 1);
+  const isPausedPartial = dlState?.status === 'paused' && Boolean(dlState?.has_partial || dlState?.partial_bytes > 0);
   const isDownloading = dlState?.status === 'downloading';
   const isError = dlState?.status === 'error';
   const needsHfToken = Boolean(m.requires_hf_token && !effectiveHasHfToken);
@@ -72,7 +75,7 @@ function LocalModelRow({
             setIsOpen(false);
             return;
           }
-          if (isDownloading) return;
+          if (isDownloading || isQueued) return;
           if (isInstalled) {
             if (onSelectModel) onSelectModel(m.id, m);
             setIsOpen(false);
@@ -210,6 +213,49 @@ function LocalModelRow({
                 title="Cancel download"
               >
                 Cancel
+              </button>
+            </div>
+          ) : isQueued ? (
+            <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 whitespace-nowrap">
+                Queued (#{queuePos})
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onCancelDownload) onCancelDownload(m.id);
+                }}
+                className="px-2 py-1 rounded-lg text-[10px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200/80 dark:border-rose-800/60 transition-colors cursor-pointer"
+                title="Remove from download queue"
+              >
+                Remove
+              </button>
+            </div>
+          ) : isPausedPartial ? (
+            <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onDownloadLocalModel) onDownloadLocalModel(m);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer whitespace-nowrap"
+                title={`Resume partial download (${dlState.percent || 0}%)`}
+              >
+                <RotateCcw size={10} />
+                <span>Resume{dlState.percent > 0 ? ` (${dlState.percent}%)` : ''}</span>
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onCancelDownload) onCancelDownload(m.id);
+                }}
+                className="p-1 rounded-md text-gray-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                title="Cancel and delete partial file"
+              >
+                <X size={11} />
               </button>
             </div>
           ) : isError ? (

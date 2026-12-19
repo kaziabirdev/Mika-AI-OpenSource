@@ -91,6 +91,8 @@ def find_llm_model_path(model_id):
             dir_files = os.listdir(s_dir)
             dir_files_lower = {f.lower(): f for f in dir_files}
             for candidate in filenames_to_check:
+                if candidate.lower().endswith(('.part', '.download')):
+                    continue
                 c_path = os.path.join(s_dir, candidate)
                 if os.path.exists(c_path) and os.path.getsize(c_path) > 50 * 1024 * 1024:
                     return c_path
@@ -98,6 +100,8 @@ def find_llm_model_path(model_id):
                 c_lower = candidate.lower()
                 if c_lower in dir_files_lower:
                     real_filename = dir_files_lower[c_lower]
+                    if real_filename.lower().endswith(('.part', '.download')):
+                        continue
                     real_path = os.path.join(s_dir, real_filename)
                     if os.path.exists(real_path) and os.path.getsize(real_path) > 50 * 1024 * 1024:
                         return real_path

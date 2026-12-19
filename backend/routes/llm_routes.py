@@ -13,6 +13,13 @@ from config import (
     LLM_SPECS
 )
 from services.llm.storage_settings import get_models_dir, set_models_dir, reset_models_dir, get_storage_info
+from services.llm.download_manager import (
+    download_queue_manager,
+    check_disk_space,
+    get_part_path,
+    get_existing_partial_bytes,
+    format_bytes_human,
+)
 from services.vault import vault, get_secure_api_key, normalize_provider_id, is_valid_api_key
 from services.cloud_client import (
     is_auto_model,
@@ -55,25 +62,42 @@ def get_llm_models():
     hw = get_system_hardware_info()
     status_map = {}
     curr_id = get_current_loaded_model_id()
+    q_snap = download_queue_manager.snapshot()
     with active_llm_downloads_lock:
         active_ids = list(active_llm_downloads.keys())
+    if q_snap.get('active_id') and q_snap['active_id'] not in active_ids:
+        active_ids.append(q_snap['active_id'])
+    models_dir = get_models_dir()
 
     for m_id, spec in LLM_SPECS.items():
         local_path = find_llm_model_path(m_id)
         is_dl = local_path is not None
         file_size_gb = round(os.path.getsize(local_path) / (1024**3), 2) if is_dl else spec['size_gb']
         compat = check_model_compatibility(spec, hw)
-        models_dir = get_models_dir()
-        part_file = os.path.join(models_dir, f"{m_id}.gguf.download")
-        partial_bytes = os.path.getsize(part_file) if os.path.exists(part_file) else 0
+        final_path = os.path.join(models_dir, spec['filename'])
+        legacy_part = os.path.join(models_dir, f"{m_id}.gguf.download")
+        partial_bytes, _ = (0, '') if is_dl else get_existing_partial_bytes(final_path, legacy_part)
+        has_partial = bool(not is_dl and partial_bytes > 0)
+        q_state = (q_snap.get('states') or {}).get(m_id) or {}
+        is_queued = bool(m_id in (q_snap.get('queue') or []))
+        is_downloading = bool(m_id == q_snap.get('active_id') or (m_id in active_ids and not is_queued))
+        queue_position = int(q_state.get('queue_position') or ((q_snap['queue'].index(m_id) + 1) if is_queued else 0))
 
         status_map[m_id] = {
             "name": spec.get('name', m_id),
             "downloaded": is_dl,
             "is_loaded": bool(is_dl and curr_id == m_id),
-            "is_downloading": bool(m_id in active_ids),
+            "is_downloading": is_downloading,
+            "is_queued": is_queued,
+            "queue_position": queue_position,
+            "download_status": q_state.get('status') if (is_downloading or is_queued) else None,
+            "download_percent": q_state.get('percent', 0),
+            "download_speed": q_state.get('speed', ''),
+            "download_downloaded": q_state.get('downloaded', ''),
+            "download_total": q_state.get('total', ''),
             "role": spec.get('role', 'router' if spec.get('is_router_model') else 'chat'),
             "is_router_model": bool(spec.get('is_router_model', False)),
+            "has_partial": has_partial,
             "partial_bytes": partial_bytes,
             "filename": spec['filename'],
             "size_gb": file_size_gb,
@@ -99,6 +123,7 @@ def get_llm_models():
     return jsonify({
         "models": status_map,
         "active_downloads": active_ids,
+        "download_queue": q_snap,
         "current_loaded_model": curr_id,
         "models_dir": get_models_dir(),
         "system_hardware": {
@@ -257,6 +282,12 @@ def llm_storage_info_endpoint():
     except (TypeError, ValueError, OSError) as e:
         return jsonify({"error": str(e)}), 400
 
+@llm_bp.route('/api/llm/downloads/status', methods=['GET'])
+def llm_downloads_status():
+    """Returns live sequential download queue and progress snapshot."""
+    return jsonify(download_queue_manager.snapshot()), 200
+
+
 @llm_bp.route('/api/llm/download', methods=['POST'])
 @llm_bp.route('/api/llm/download-stream', methods=['POST', 'GET'])
 @llm_bp.route('/api/models/download', methods=['POST'])
@@ -292,58 +323,92 @@ def download_llm_stream():
 
     models_dir = get_models_dir()
     os.makedirs(models_dir, exist_ok=True)
-    
-    # Pre-flight disk space safety check
-    try:
-        free_bytes = shutil.disk_usage(models_dir).free
-        needed_bytes = int(nominal_size_gb * (1024**3))
-        if free_bytes < needed_bytes:
-            free_gb = round(free_bytes / (1024**3), 1)
-            return jsonify({
-                "error": f"Insufficient disk space: {free_gb} GB free, {nominal_size_gb:.1f} GB required to download {spec.get('name', model_id)}.",
-                "status": "disk_space_error"
-            }), 400
-    except Exception as d_err:
-        print(f"Disk check warning: {d_err}")
 
     final_path = os.path.join(models_dir, filename)
-    part_path = os.path.join(models_dir, f"{model_id}.gguf.download")
-    legacy_part = os.path.join(models_dir, f"{model_id}.gguf.part")
+    part_path = get_part_path(final_path)
+    legacy_part = os.path.join(models_dir, f"{model_id}.gguf.download")
+    legacy_id_part = os.path.join(models_dir, f"{model_id}.gguf.part")
     resume_requested = data.get('resume', True)
     if isinstance(resume_requested, str):
         resume_requested = resume_requested.lower() in ('1', 'true', 'yes')
 
     if not resume_requested:
-        for stale_p in [part_path, legacy_part]:
+        for stale_p in [part_path, legacy_part, legacy_id_part]:
             if os.path.exists(stale_p):
                 try:
                     os.remove(stale_p)
                 except Exception:
                     pass
 
-    abort_event = threading.Event()
-    pause_event = threading.Event()
+    # Migrate legacy partial file name to canonical `<final_path>.part` if present
+    if resume_requested and not os.path.exists(part_path):
+        for lp in [legacy_part, legacy_id_part]:
+            if os.path.exists(lp):
+                try:
+                    os.replace(lp, part_path)
+                    break
+                except Exception:
+                    pass
+
+    existing_bytes_preflight = os.path.getsize(part_path) if (resume_requested and os.path.exists(part_path)) else 0
+    nominal_bytes = int(nominal_size_gb * (1024**3))
+    remaining_estimate = max(0, nominal_bytes - existing_bytes_preflight)
+
+    # Pre-flight disk space safety check (includes 500 MB buffer)
+    try:
+        space_ok, space_err, _free_b, _req_b = check_disk_space(models_dir, remaining_estimate)
+        if not space_ok:
+            return jsonify({
+                "error": space_err,
+                "status": "disk_space_error"
+            }), 400
+    except Exception as d_err:
+        print(f"Disk check warning: {d_err}")
+
+    initial_status, initial_q_pos, abort_event, pause_event, already_active = download_queue_manager.enqueue(
+        model_id, total_str=f"{nominal_size_gb:.1f} GB"
+    )
     with active_llm_downloads_lock:
-        if model_id in active_llm_downloads:
-            try:
-                active_llm_downloads[model_id]['abort_event'].set()
-            except Exception:
-                pass
-        active_llm_downloads[model_id] = {
-            'abort_event': abort_event,
-            'pause_event': pause_event,
-            'part_path': part_path,
-            'final_path': final_path
-        }
+        if model_id not in active_llm_downloads:
+            active_llm_downloads[model_id] = {
+                'abort_event': abort_event,
+                'pause_event': pause_event,
+                'part_path': part_path,
+                'final_path': final_path
+            }
 
     def generate():
         nonlocal abort_event, pause_event
         file_handle = None
         response_obj = None
         downloaded_bytes = 0
-        total_bytes = int(nominal_size_gb * (1024**3))
+        total_bytes = nominal_bytes
+        promoted_next = False
 
         try:
+            # Duplicate click on an already-queued/active model returns current state without starting a duplicate worker
+            if already_active:
+                snap = download_queue_manager.snapshot()
+                st = (snap.get('states') or {}).get(model_id) or {}
+                yield f"data: {json.dumps({'status': st.get('status', initial_status), 'queue_position': st.get('queue_position', initial_q_pos), 'percent': st.get('percent', 0), 'speed': st.get('speed', 'Already in queue'), 'partial_bytes': existing_bytes_preflight})}\n\n"
+                return
+
+            # Wait sequentially in the single-worker queue if another model is downloading
+            if initial_status == 'queued':
+                last_pos = initial_q_pos
+                yield f"data: {json.dumps({'status': 'queued', 'queue_position': last_pos, 'percent': 0, 'speed': f'Queued (#{last_pos})', 'total': f'{nominal_size_gb:.1f} GB', 'partial_bytes': existing_bytes_preflight})}\n\n"
+                while True:
+                    if abort_event.is_set():
+                        raise InterruptedError(f"Download canceled while queued for {model_id}")
+                    is_my_turn, cur_pos = download_queue_manager.wait_for_turn(model_id, abort_event, timeout=1.0)
+                    if is_my_turn:
+                        break
+                    if cur_pos == 0:
+                        raise InterruptedError(f"Download removed from queue for {model_id}")
+                    if cur_pos != last_pos:
+                        last_pos = cur_pos
+                        yield f"data: {json.dumps({'status': 'queued', 'queue_position': last_pos, 'percent': 0, 'speed': f'Queued (#{last_pos})', 'total': f'{nominal_size_gb:.1f} GB', 'partial_bytes': existing_bytes_preflight})}\n\n"
+
             token = state_svc.get_hf_token()
             url = hf_hub_url(repo_id=repo_id, filename=filename)
             headers = {}
@@ -355,13 +420,30 @@ def download_llm_stream():
                 headers['Range'] = f"bytes={existing_bytes}-"
 
             init_pct = min(99, int((existing_bytes / total_bytes) * 100)) if (existing_bytes > 0 and total_bytes > 0) else 0
-            init_dl_str = f"{existing_bytes / (1024**3):.2f} GB" if existing_bytes >= (1024**3) else f"{int(existing_bytes / (1024**2))} MB"
-            yield f"data: {json.dumps({'status': 'downloading', 'percent': init_pct, 'speed': 'Connecting to Hugging Face...', 'downloaded': init_dl_str, 'total': f'{nominal_size_gb:.1f} GB', 'partial_bytes': existing_bytes})}\n\n"
+            init_dl_str = format_bytes_human(existing_bytes)
+            init_speed = 'Resuming download...' if existing_bytes > 0 else 'Connecting to Hugging Face...'
+            download_queue_manager.update_state(
+                model_id, status='downloading', queue_position=0, percent=init_pct,
+                downloaded=init_dl_str, total=f'{nominal_size_gb:.1f} GB', speed=init_speed, partial_bytes=existing_bytes
+            )
+            yield f"data: {json.dumps({'status': 'downloading', 'queue_position': 0, 'percent': init_pct, 'speed': init_speed, 'downloaded': init_dl_str, 'total': f'{nominal_size_gb:.1f} GB', 'partial_bytes': existing_bytes})}\n\n"
 
             # 15s connect timeout, 60s stream read timeout
             response_obj = requests.get(url, headers=headers, stream=True, timeout=(15, 60), allow_redirects=True)
             if response_obj.status_code == 416 and existing_bytes > 0:
+                cr_416 = response_obj.headers.get('content-range', '')
+                cr_total_416 = None
+                if '/' in cr_416:
+                    tail = cr_416.rsplit('/', 1)[-1].strip()
+                    if tail.isdigit():
+                        cr_total_416 = int(tail)
                 response_obj.close()
+                # If partial file already matches exact remote byte count, promote atomically!
+                if cr_total_416 is not None and existing_bytes == cr_total_416:
+                    os.replace(part_path, final_path)
+                    tot_str = format_bytes_human(cr_total_416)
+                    yield f"data: {json.dumps({'status': 'completed', 'percent': 100, 'downloaded': tot_str, 'total': tot_str, 'message': f'{filename} verified and completed.'})}\n\n"
+                    return
                 if os.path.exists(part_path):
                     os.remove(part_path)
                 existing_bytes = 0
@@ -386,6 +468,12 @@ def download_llm_stream():
                 total_bytes = existing_bytes + int(raw_len)
             elif raw_len and raw_len.isdigit():
                 total_bytes = int(raw_len)
+
+            # Re-check disk space with exact remaining byte count from server headers
+            exact_remaining = max(0, total_bytes - (existing_bytes if is_resumed else 0))
+            space_ok, space_err, _fb, _rb = check_disk_space(models_dir, exact_remaining)
+            if not space_ok:
+                raise OSError(space_err)
 
             if is_resumed:
                 file_handle = open(part_path, 'ab')
@@ -420,11 +508,17 @@ def download_llm_stream():
                     last_downloaded = downloaded_bytes
                     pct = min(99, int((downloaded_bytes / total_bytes) * 100)) if total_bytes > 0 else 0
 
-                    dl_str = f"{downloaded_bytes / (1024**3):.2f} GB" if downloaded_bytes >= (1024**3) else f"{int(downloaded_bytes / (1024**2))} MB"
-                    tot_str = f"{total_bytes / (1024**3):.2f} GB" if total_bytes >= (1024**3) else f"{int(total_bytes / (1024**2))} MB"
+                    dl_str = format_bytes_human(downloaded_bytes)
+                    tot_str = format_bytes_human(total_bytes)
 
+                    download_queue_manager.update_state(
+                        model_id, status='downloading', queue_position=0,
+                        percent=pct, downloaded=dl_str, total=tot_str,
+                        speed=speed_str, partial_bytes=downloaded_bytes
+                    )
                     payload = json.dumps({
                         "status": "downloading",
+                        "queue_position": 0,
                         "percent": pct,
                         "downloaded": dl_str,
                         "total": tot_str,
@@ -442,24 +536,27 @@ def download_llm_stream():
                     try: response_obj.close()
                     except Exception: pass
                 pct = min(99, int((downloaded_bytes / total_bytes) * 100)) if total_bytes > 0 else 0
-                dl_str = f"{downloaded_bytes / (1024**3):.2f} GB" if downloaded_bytes >= (1024**3) else f"{int(downloaded_bytes / (1024**2))} MB"
-                tot_str = f"{total_bytes / (1024**3):.2f} GB" if total_bytes >= (1024**3) else f"{int(total_bytes / (1024**2))} MB"
+                dl_str = format_bytes_human(downloaded_bytes)
+                tot_str = format_bytes_human(total_bytes)
                 yield f"data: {json.dumps({'status': 'paused', 'percent': pct, 'downloaded': dl_str, 'total': tot_str, 'partial_bytes': downloaded_bytes})}\n\n"
                 return
 
             file_handle.flush()
             file_handle.close()
             file_handle = None
-            
-            if os.path.exists(final_path):
-                try:
-                    os.remove(final_path)
-                except Exception:
-                    pass
-            os.rename(part_path, final_path)
+
+            # Verify completed byte count before atomic promotion
+            actual_bytes = os.path.getsize(part_path) if os.path.exists(part_path) else 0
+            if total_bytes > 0 and actual_bytes < total_bytes:
+                raise IOError(
+                    f"Download incomplete ({format_bytes_human(actual_bytes)} / {format_bytes_human(total_bytes)}). "
+                    "Partial file preserved for resume."
+                )
+
+            os.replace(part_path, final_path)
             print(f"✅ GGUF Model successfully downloaded: {final_path}")
-            
-            tot_str = f"{total_bytes / (1024**3):.2f} GB" if total_bytes >= (1024**3) else f"{int(total_bytes / (1024**2))} MB"
+
+            tot_str = format_bytes_human(actual_bytes or total_bytes)
             payload = json.dumps({
                 "status": "completed",
                 "percent": 100,
@@ -468,34 +565,27 @@ def download_llm_stream():
                 "message": f"{filename} successfully downloaded and verified."
             })
             yield f"data: {payload}\n\n"
-            
+
         except GeneratorExit:
-            print(f"🛑 Client disconnected/aborted download stream for {model_id}")
-            if not pause_event.is_set():
-                abort_event.set()
+            # Unexpected client disconnect preserves `.part` for safe resume unless explicitly canceled
+            print(f"🛑 Client disconnected from download stream for {model_id} (partial file preserved for resume)")
             if response_obj:
                 try: response_obj.close()
                 except Exception: pass
             if file_handle:
-                try: file_handle.close()
+                try:
+                    file_handle.flush()
+                    file_handle.close()
                 except Exception: pass
-            if not pause_event.is_set():
-                for p in [part_path, legacy_part]:
-                    if os.path.exists(p):
-                        try:
-                            os.remove(p)
-                            print(f"🧹 Cleaned partial file {p}")
-                        except Exception:
-                            pass
         except InterruptedError as ie:
-            print(f"🛑 Interrupted download for {model_id}: {ie}")
+            print(f"🛑 Canceled download for {model_id}: {ie}")
             if response_obj:
                 try: response_obj.close()
                 except Exception: pass
             if file_handle:
                 try: file_handle.close()
                 except Exception: pass
-            for p in [part_path, legacy_part]:
+            for p in [part_path, legacy_part, legacy_id_part]:
                 if os.path.exists(p):
                     try:
                         os.remove(p)
@@ -504,20 +594,16 @@ def download_llm_stream():
                         pass
             yield f"data: {json.dumps({'status': 'canceled', 'message': 'Download canceled.'})}\n\n"
         except Exception as e:
+            # Preserve `.part` file on transient network errors/timeouts so user can resume cleanly
             print(f"❌ Error during real LLM download: {e}")
             if response_obj:
                 try: response_obj.close()
                 except Exception: pass
             if file_handle:
-                try: file_handle.close()
+                try:
+                    file_handle.flush()
+                    file_handle.close()
                 except Exception: pass
-            for p in [part_path, legacy_part]:
-                if os.path.exists(p):
-                    try:
-                        os.remove(p)
-                        print(f"🧹 Cleaned partial file {p}")
-                    except Exception:
-                        pass
 
             err_str = str(e)
             if isinstance(e, requests.exceptions.HTTPError):
@@ -531,19 +617,26 @@ def download_llm_stream():
                 else:
                     err_str = f"Hugging Face HTTP {code} error."
             elif isinstance(e, requests.exceptions.Timeout):
-                err_str = "Connection timed out while downloading weights."
+                err_str = "Connection timed out while downloading weights. Partial progress saved for resume."
             elif isinstance(e, requests.exceptions.ConnectionError):
-                err_str = "Network connection lost. Please check your internet connection."
+                err_str = "Network connection lost. Partial progress saved for resume."
             elif isinstance(e, OSError):
-                err_str = f"Disk/File system error: {e}"
+                err_str = str(e) if "Not enough free disk space" in str(e) else f"Disk/File system error: {e}"
 
-            yield f"data: {json.dumps({'status': 'error', 'error': err_str})}\n\n"
+            yield f"data: {json.dumps({'status': 'error', 'error': err_str, 'has_partial': os.path.exists(part_path)})}\n\n"
         finally:
             if file_handle:
-                try: file_handle.close()
+                try:
+                    file_handle.flush()
+                    file_handle.close()
                 except Exception: pass
-            with active_llm_downloads_lock:
-                active_llm_downloads.pop(model_id, None)
+            if response_obj:
+                try: response_obj.close()
+                except Exception: pass
+            if not already_active and not promoted_next:
+                download_queue_manager.finish(model_id)
+                with active_llm_downloads_lock:
+                    active_llm_downloads.pop(model_id, None)
                 
     resp = Response(stream_with_context(generate()), mimetype='text/event-stream')
     resp.headers['Cache-Control'] = 'no-cache, no-transform'
@@ -557,12 +650,15 @@ def pause_llm_download():
     data = request.get_json(force=True, silent=True) or {}
     model_id = data.get('modelId') or data.get('model_id') or request.args.get('model_id') or request.args.get('modelId')
     if model_id:
+        download_queue_manager.pause(model_id)
         with active_llm_downloads_lock:
             info = active_llm_downloads.get(model_id)
             if info and 'pause_event' in info:
                 info['pause_event'].set()
-    part_path = os.path.join(get_models_dir(), f"{model_id}.gguf.download") if model_id else ''
-    partial_bytes = os.path.getsize(part_path) if (part_path and os.path.exists(part_path)) else 0
+    spec = LLM_SPECS.get(model_id, {}) if model_id else {}
+    final_path = os.path.join(get_models_dir(), spec.get('filename', f"{model_id}.gguf")) if model_id else ''
+    legacy_part = os.path.join(get_models_dir(), f"{model_id}.gguf.download") if model_id else ''
+    partial_bytes, _ = get_existing_partial_bytes(final_path, legacy_part) if model_id else (0, '')
     return jsonify({"status": "paused", "model_id": model_id, "partial_bytes": partial_bytes})
 
 
@@ -570,25 +666,33 @@ def pause_llm_download():
 @llm_bp.route('/api/models/cancel-download', methods=['POST'])
 @llm_bp.route('/api/models/llm/cancel', methods=['POST'])
 def cancel_llm_download():
-    """Cancels an active LLM download and removes partial .download and .part files."""
+    """Cancels a queued or active LLM download and removes partial `.part` / `.download` files."""
     data = request.get_json(force=True, silent=True) or {}
     model_id = data.get('modelId') or data.get('model_id') or request.args.get('model_id') or request.args.get('modelId')
+    action = 'not_found'
     if model_id:
+        action = download_queue_manager.cancel(model_id)
         with active_llm_downloads_lock:
             info = active_llm_downloads.get(model_id)
             if info:
                 info['abort_event'].set()
 
-        for ext in ['.download', '.part']:
-            p = os.path.join(get_models_dir(), f"{model_id}.gguf{ext}")
-            if os.path.exists(p):
+        models_dir = get_models_dir()
+        spec = LLM_SPECS.get(model_id, {})
+        candidates = [
+            get_part_path(os.path.join(models_dir, spec['filename'])) if spec.get('filename') else '',
+            os.path.join(models_dir, f"{model_id}.gguf.download"),
+            os.path.join(models_dir, f"{model_id}.gguf.part"),
+        ]
+        for p in candidates:
+            if p and os.path.exists(p):
                 try:
                     os.remove(p)
                     print(f"🧹 Successfully cleared partial file: {p}")
                 except Exception as e:
                     print(f"Notice: partial file {p} will be cleaned when thread exits: {e}")
 
-    return jsonify({"status": "canceled", "model_id": model_id})
+    return jsonify({"status": "canceled", "model_id": model_id, "action": action})
 
 @llm_bp.route('/api/llm/delete', methods=['POST'])
 def delete_llm_model():
