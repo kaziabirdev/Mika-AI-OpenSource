@@ -287,9 +287,10 @@ export default function useChatStream({
     const activeToolCallsRef = { current: [] };
     const activeMemoryMetaRef = { current: null };
     const liveBrowserTriggerRef = { current: null };
-    while (true) { 
-      const { done, value } = await reader.read(); 
-      if (done) break; 
+    try {
+      while (true) { 
+        const { done, value } = await reader.read(); 
+        if (done) break; 
       let chunk = decoder.decode(value, { stream: true }); 
       if (chunk) {
         // Extract and strip all <!--MIKA_STATUS:...--> and <!--MIKA_STREAM_START--> control markers
@@ -604,6 +605,17 @@ export default function useChatStream({
             toolCalls: (activeToolCallsRef.current && activeToolCallsRef.current.length > 0) ? [...activeToolCallsRef.current] : (lastMsg?.toolCalls || [])
           }]; 
         }); 
+      }
+      }
+    } catch (streamErr) {
+      if (streamErr?.name === 'AbortError' || signal?.aborted) {
+        throw streamErr;
+      }
+      // If assistant content already arrived, close gracefully rather than showing a duplicate network error card
+      if (fullResponse && fullResponse.trim().length > 0) {
+        console.warn('Stream closed after assistant content was received:', streamErr);
+      } else {
+        throw streamErr;
       }
     }
     clearTimeout(warmUpTimer);

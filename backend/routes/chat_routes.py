@@ -62,6 +62,7 @@ from services.intent_router_service import (
     parse_slash_command,
     route_user_intent,
 )
+from services.capability_registry import build_capability_system_prompt
 from services.tool_card_builder import build_tool_card_payload
 from services.memory_service import memory_service
 from services.agentic_media_router import (
@@ -279,35 +280,36 @@ def chat():
             return Response("Safety violation.", mimetype='text/plain')
 
         # =====================================================================
-        # High-Speed Semantic Router Engine
-        # Powered by dedicated local router (Gemma 3 4B / Llama 3.2 1B) or
-        # ultra-fast semantic heuristic engine.
-        # Enforces structured JSON output classifying exactly 6 intents:
-        # 'chat', 'generate_image', 'edit_image', 'generate_video', 'browser_agent', 'web_search'
+        # Main-Model-First Agentic Orchestration
+        # Skip blind pre-model keyword / tiny-router hijacking (gemma-4-e2b-router).
+        # Let the active main model think inside <think>...</think> using the
+        # dynamically verified capability list unless the user explicitly forced
+        # a tool via @ Studio Menu, / slash command, or dedicated media mode.
         # =====================================================================
+        forced_tool = str(data.get('forced_tool') or '').strip() or None
+        if user_input.strip():
+            parsed_slash_tool, stripped_prompt = parse_slash_command(user_input)
+            if parsed_slash_tool:
+                if not forced_tool:
+                    forced_tool = parsed_slash_tool
+                if stripped_prompt:
+                    user_input = stripped_prompt
+
         attachments = []
         if file_data and isinstance(file_data, str):
             attachments.append({"type": "image" if ('image' in file_data or file_data.startswith('data:image')) else "file", "data": file_data})
         elif uploaded_file and uploaded_file.filename:
             attachments.append({"type": "file", "filename": uploaded_file.filename})
 
-        semantic_decision = None
-        if user_input.strip() and not extracted_text:
-            try:
-                semantic_decision = classify_user_intent(
-                    user_prompt=user_input,
-                    history=history,
-                    attachments=attachments,
-                    web_search_allowed=is_web_search_allowed,
-                    mode=mode
-                )
-                print(f"⚡ Semantic Router: {semantic_decision['intent']} (conf: {semantic_decision['confidence']}) - {semantic_decision['reasoning']}")
-            except Exception as sr_err:
-                print(f"⚠️ Semantic router exception, falling back: {sr_err}")
-                semantic_decision = None
-
-        router_intent = semantic_decision.get('intent', 'chat') if semantic_decision else 'chat'
-        router_params = semantic_decision.get('parameters', {}) if semantic_decision else {}
+        router_intent = 'chat'
+        router_params = {}
+        # Respect explicit dedicated media modes (image/video/music UI modes only)
+        if mode in ('image', 'video', 'music') and user_input.strip() and not extracted_text:
+            router_intent = {
+                'image': 'generate_image',
+                'video': 'generate_video',
+                'music': 'generate_music',
+            }[mode]
 
         # Never route chart/graph/data-visualization requests to Stable Diffusion image generation
         if router_intent in ('generate_image', 'edit_image') and user_input.strip():
@@ -407,20 +409,9 @@ def chat():
             for net_key in ('web_search', 'live_browser', 'browser_agent', 'url_reader'):
                 effective_enabled_tools[net_key] = False
 
-        # Dual-Mode ChatGPT-Style Intent Router & Tool Orchestrator
-        # Uses Gemma 4 E2B in Offline mode, active Cloud model in Online mode,
-        # and only activates when the user hasn't forced a non-chat tool mode.
-        forced_tool = str(data.get('forced_tool') or '').strip() or None
-        if user_input.strip():
-            parsed_slash_tool, stripped_prompt = parse_slash_command(user_input)
-            if parsed_slash_tool:
-                if not forced_tool:
-                    forced_tool = parsed_slash_tool
-                if stripped_prompt:
-                    user_input = stripped_prompt
-
-        intent_decision = {'tool': 'none', 'args': {}, 'reason': 'Direct chat'}
-        if mode == 'chat' and (user_input.strip() or forced_tool) and not extracted_text:
+        # Explicit @ Studio Tool / / slash command execution ONLY (no tiny-router hijacking)
+        intent_decision = {'tool': 'none', 'args': {}, 'reason': 'Main-model-first direct chat'}
+        if mode == 'chat' and forced_tool and not extracted_text:
             intent_decision = route_user_intent(
                 message=user_input,
                 history=history,
@@ -542,6 +533,19 @@ def chat():
                     'action': 'recalled',
                     'count': len(recalled_memories),
                 })
+
+        # Inject dynamic capability-aware tool guide so the main model selects accurately
+        try:
+            cap_block = build_capability_system_prompt(
+                internet_enabled=internet_enabled,
+                web_search_allowed=is_web_search_allowed,
+                enabled_tools=effective_enabled_tools,
+                api_keys=user_api_keys,
+            )
+            if cap_block:
+                memory_blocks.insert(0, cap_block)
+        except Exception:
+            pass
 
         if memory_blocks:
             base_system_prompt = f"{base_system_prompt}\n\n" + "\n\n".join(memory_blocks)
