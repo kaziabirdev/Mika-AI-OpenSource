@@ -259,6 +259,13 @@ def detect_media_intent(prompt: str):
         if re.search(pattern, p_lower):
             return None
             
+    # Never route data-visualization / chart / graph / diagram requests to Stable Diffusion
+    if re.search(
+        r'\b(?:pie\s+chart|bar\s+chart|line\s+chart|area\s+chart|percentage\s+chart|histogram|scatter(?:\s+plot)?|flow\s*chart|flowchart|diagram|data\s+visuali[sz]ation|graphs?|charts?|plots?)\b',
+        p_lower,
+    ):
+        return None
+
     is_music = False
     for pattern in MUSIC_ACTION_PATTERNS:
         if re.search(pattern, p_lower):

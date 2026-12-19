@@ -309,6 +309,17 @@ def chat():
         router_intent = semantic_decision.get('intent', 'chat') if semantic_decision else 'chat'
         router_params = semantic_decision.get('parameters', {}) if semantic_decision else {}
 
+        # Never route chart/graph/data-visualization requests to Stable Diffusion image generation
+        if router_intent in ('generate_image', 'edit_image') and user_input.strip():
+            _viz_exclusion_re = re.compile(
+                r'\b(?:pie\s+chart|bar\s+chart|line\s+chart|area\s+chart|percentage\s+chart|histogram|scatter(?:\s+plot)?|flow\s*chart|flowchart|diagram|data\s+visuali[sz]ation|graphs?|charts?|plots?)\b',
+                re.IGNORECASE,
+            )
+            if _viz_exclusion_re.search(user_input):
+                print(f"📊 Overriding media intent '{router_intent}' -> 'chat' for chart/graph request")
+                router_intent = 'chat'
+                router_params = {}
+
         # 1. Media Generation & Image Editing Intents
         if router_intent in ('generate_image', 'edit_image', 'generate_video', 'generate_music'):
             if router_intent == 'generate_music':
@@ -375,7 +386,18 @@ def chat():
                     print(f"❌ Error in stream_agentic_media: {gen_err}")
                     yield f"I encountered an error generating the {m_type}: {str(gen_err)}"
                 finally:
-                    _schedule_memory_extraction()
+                    try:
+                        if user_input.strip():
+                            memory_service.extract_and_store_memories_async(
+                                user_message=user_input,
+                                active_model_id=selected_model,
+                                provider=cloud_provider_hint,
+                                api_keys=user_api_keys,
+                                single_api_key=user_api_key,
+                                source_chat_id=source_chat_id,
+                            )
+                    except Exception:
+                        pass
                     state_svc.is_processing = False
 
             return Response(stream_with_context(stream_agentic_media()), mimetype='text/plain')
@@ -661,7 +683,18 @@ def chat():
                     print(f"❌ Cloud chat error: {e}")
                     yield f"Error: Cloud API generation failed - {str(e)}"
                 finally:
-                    _schedule_memory_extraction()
+                    try:
+                        if user_input.strip():
+                            memory_service.extract_and_store_memories_async(
+                                user_message=user_input,
+                                active_model_id=selected_model,
+                                provider=cloud_provider_hint,
+                                api_keys=user_api_keys,
+                                single_api_key=user_api_key,
+                                source_chat_id=source_chat_id,
+                            )
+                    except Exception:
+                        pass
                     state_svc.is_processing = False
 
             return Response(stream_with_context(generate_cloud_chat()), mimetype='text/plain')

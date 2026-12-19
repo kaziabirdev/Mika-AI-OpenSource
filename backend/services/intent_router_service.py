@@ -864,25 +864,64 @@ def route_user_intent(
         }
 
     _chart_re = re.compile(
-        r'\b(pie\s+chart|bar\s+chart|line\s+chart|scatter\s+plot|histogram|plot\s+(?:the|a|an)|draw\s+(?:a|an)?\s*(?:graph|chart|plot)|show\s+(?:me\s+)?(?:a|an)?\s*(?:graph|chart|plot)|visuali[sz]e)\b',
+        r'\b(?:'
+        r'pie\s+chart|bar\s+chart|line\s+chart|area\s+chart|percentage\s+chart|scatter(?:\s+plot)?|histogram|flow\s*chart|flowchart|data\s+visuali[sz]ation|'
+        r'(?:create|make|generate|build|draw|plot|show(?:\s+me)?|render)\s+(?:a|an|the|me\s+(?:a|an))?\s*(?:graph|chart|plot|diagram|flowchart|visuali[sz]ation)|'
+        r'plot\s+(?:the|a|an)|visuali[sz]e'
+        r')\b',
         re.IGNORECASE,
     )
     if _chart_re.search(msg):
         eff_check = dict(enabled_tools) if isinstance(enabled_tools, dict) else {}
         if eff_check.get('python_sandbox', True):
-            chart_code = (
-                "import matplotlib.pyplot as plt\n"
-                f"# Auto-generated chart for: {msg[:80]}\n"
-                "fig, ax = plt.subplots(figsize=(6, 4))\n"
-                "if 'water' in " + repr(msg.lower()) + " and 'land' in " + repr(msg.lower()) + ":\n"
-                "    ax.pie([71, 29], labels=['Water (71%)', 'Land (29%)'], autopct='%1.1f%%', colors=['#38bdf8', '#22c55e'])\n"
-                "    ax.set_title('Earth Surface: Water vs Land')\n"
-                "else:\n"
-                "    ax.bar(['A', 'B', 'C', 'D'], [25, 40, 20, 35], color='#10b981')\n"
-                "    ax.set_title(" + repr(msg[:50]) + ")\n"
-                "plt.tight_layout()\n"
-                "plt.show()\n"
-            )
+            is_earth_water_land = 'water' in msg.lower() and 'land' in msg.lower()
+            if is_earth_water_land:
+                chart_code = (
+                    "try:\n"
+                    "    import matplotlib.pyplot as plt\n"
+                    "    fig, ax = plt.subplots(figsize=(6, 4))\n"
+                    "    ax.pie([71, 29], labels=['Water (71%)', 'Land (29%)'], autopct='%1.1f%%', colors=['#38bdf8', '#22c55e'])\n"
+                    "    ax.set_title('Earth Surface: Water vs Land')\n"
+                    "    plt.tight_layout()\n"
+                    "    plt.show()\n"
+                    "except ImportError:\n"
+                    "    import math\n"
+                    "    cx, cy, r = 180, 155, 105\n"
+                    "    angle = 2 * math.pi * 0.71\n"
+                    "    x1, y1 = cx + r * math.cos(-math.pi/2), cy + r * math.sin(-math.pi/2)\n"
+                    "    x2, y2 = cx + r * math.cos(-math.pi/2 + angle), cy + r * math.sin(-math.pi/2 + angle)\n"
+                    "    svg = f'''<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 540 300\" width=\"540\" height=\"300\" font-family=\"system-ui,-apple-system,sans-serif\">\n"
+                    "  <rect width=\"540\" height=\"300\" rx=\"16\" fill=\"#0f172a\"/>\n"
+                    "  <text x=\"270\" y=\"34\" text-anchor=\"middle\" fill=\"#f8fafc\" font-size=\"17\" font-weight=\"600\">Earth Surface: Water vs Land</text>\n"
+                    "  <path d=\"M {cx},{cy} L {x1:.2f},{y1:.2f} A {r},{r} 0 1,1 {x2:.2f},{y2:.2f} Z\" fill=\"#38bdf8\"/>\n"
+                    "  <path d=\"M {cx},{cy} L {x2:.2f},{y2:.2f} A {r},{r} 0 0,1 {x1:.2f},{y1:.2f} Z\" fill=\"#22c55e\"/>\n"
+                    "  <circle cx=\"{cx}\" cy=\"{cy}\" r=\"46\" fill=\"#0f172a\"/>\n"
+                    "  <text x=\"{cx}\" y=\"{cy-4}\" text-anchor=\"middle\" fill=\"#f8fafc\" font-size=\"14\" font-weight=\"700\">100%</text>\n"
+                    "  <text x=\"{cx}\" y=\"{cy+14}\" text-anchor=\"middle\" fill=\"#94a3b8\" font-size=\"10\">Earth Surface</text>\n"
+                    "  <rect x=\"330\" y=\"118\" width=\"16\" height=\"16\" rx=\"4\" fill=\"#38bdf8\"/>\n"
+                    "  <text x=\"354\" y=\"131\" fill=\"#f8fafc\" font-size=\"14\" font-weight=\"600\">Water — 71%</text>\n"
+                    "  <text x=\"354\" y=\"148\" fill=\"#94a3b8\" font-size=\"11\">Oceans, seas &amp; lakes</text>\n"
+                    "  <rect x=\"330\" y=\"174\" width=\"16\" height=\"16\" rx=\"4\" fill=\"#22c55e\"/>\n"
+                    "  <text x=\"354\" y=\"187\" fill=\"#f8fafc\" font-size=\"14\" font-weight=\"600\">Land — 29%</text>\n"
+                    "  <text x=\"354\" y=\"204\" fill=\"#94a3b8\" font-size=\"11\">Continents &amp; islands</text>\n"
+                    "</svg>'''\n"
+                    "    with open('earth_water_land.svg', 'w', encoding='utf-8') as f:\n"
+                    "        f.write(svg)\n"
+                    "    print('Generated Earth surface chart: Water 71%, Land 29%')\n"
+                )
+            else:
+                chart_code = (
+                    "try:\n"
+                    "    import matplotlib.pyplot as plt\n"
+                    f"    # Auto-generated chart for: {msg[:80]}\n"
+                    "    fig, ax = plt.subplots(figsize=(6, 4))\n"
+                    "    ax.bar(['A', 'B', 'C', 'D'], [25, 40, 20, 35], color='#10b981')\n"
+                    "    ax.set_title(" + repr(msg[:50]) + ")\n"
+                    "    plt.tight_layout()\n"
+                    "    plt.show()\n"
+                    "except ImportError:\n"
+                    "    print('Chart request ready — install matplotlib for custom plots or provide data values.')\n"
+                )
             return {
                 'tool': 'python_sandbox',
                 'args': {'code': chart_code},

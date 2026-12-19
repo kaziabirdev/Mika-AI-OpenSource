@@ -23,6 +23,12 @@ from services.llm_service import is_llm_downloaded, find_llm_model_path, get_cur
 logger = logging.getLogger("mika.semantic_router")
 logging.basicConfig(level=logging.INFO)
 
+# Data visualization / chart / graph requests must never be routed to Stable Diffusion
+DATA_VIZ_EXCLUSION_RE = re.compile(
+    r'\b(?:pie\s+chart|bar\s+chart|line\s+chart|area\s+chart|percentage\s+chart|histogram|scatter(?:\s+plot)?|flow\s*chart|flowchart|diagram|data\s+visuali[sz]ation|graphs?|charts?|plots?)\b',
+    re.IGNORECASE,
+)
+
 # Valid intent set
 VALID_INTENTS = {
     "chat",
@@ -392,6 +398,7 @@ def fast_heuristic_classifier(
         }
 
     # Check for Generate Image (Separate English and Bangla matching for perfect Unicode compatibility)
+    is_data_viz = bool(DATA_VIZ_EXCLUSION_RE.search(p_lower))
     is_image_en = bool(re.search(r'\b(?:image|picture|photo|photograph|drawing|painting|artwork|illustration|wallpaper|portrait)\b', p_lower))
     is_image_bn = any(w in p for w in ["ছবি", "চিত্র", "ওয়ালপেপার", "আঁকা", "পেইন্টিং"])
     is_image_keyword = is_image_en or is_image_bn
@@ -400,7 +407,7 @@ def fast_heuristic_classifier(
     is_generate_bn = any(w in p for w in ["বানাও", "বানিয়ে", "বানিয়ে", "তৈরি", "আঁকো", "দাও", "একটি", "একটা"])
     is_generate_verb = is_generate_en or is_generate_bn
     
-    if not is_informational_meta and is_image_keyword and is_generate_verb:
+    if not is_informational_meta and not is_data_viz and is_image_keyword and is_generate_verb:
         opt_prompt = translate_bangla_prompt_to_english(p) if any(ord(c) > 127 for c in p) else p
         return {
             "intent": "generate_image",
@@ -506,6 +513,11 @@ def validate_and_normalize_decision(data: Any, fallback_prompt: str, attachments
     if not search_query and intent in ("web_search", "browser_agent"):
         search_query = heuristic.get("parameters", {}).get("search_query", fallback_prompt)
         
+    # Strict safeguard: never send data visualization / graph / chart requests to Stable Diffusion
+    if intent in ("generate_image", "edit_image") and DATA_VIZ_EXCLUSION_RE.search(fallback_prompt or ""):
+        intent = "chat"
+        reasoning = "Data visualization/chart request routed to chat/sandbox instead of image generation"
+
     return {
         "intent": intent,
         "confidence": confidence,
