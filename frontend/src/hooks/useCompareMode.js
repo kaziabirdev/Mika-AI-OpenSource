@@ -137,7 +137,8 @@ async function streamSingleModelChat({
       formData.append('enabled_tools', JSON.stringify(enabledTools));
     }
     if (forcedTool) {
-      formData.append('forced_tool', forcedTool);
+      const ft = typeof forcedTool === 'string' ? forcedTool : forcedTool?.toolId;
+      if (ft) formData.append('forced_tool', ft);
     }
     response = await fetch(`${API_BASE_URL}/api/chat`, {
       method: 'POST',
@@ -164,7 +165,9 @@ async function streamSingleModelChat({
           ? { name: activeSkill.name, instructions: activeSkill.instructions }
           : null,
       enabled_tools: enabledTools || null,
-      ...(forcedTool ? { forced_tool: forcedTool } : {})
+      ...(forcedTool && (typeof forcedTool === 'string' ? forcedTool : forcedTool?.toolId)
+        ? { forced_tool: typeof forcedTool === 'string' ? forcedTool : forcedTool.toolId }
+        : {})
     };
 
     response = await fetch(`${API_BASE_URL}/api/chat`, {

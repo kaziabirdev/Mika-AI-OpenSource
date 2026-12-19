@@ -18,7 +18,8 @@ import {
   Globe,
   PenTool,
   Upload,
-  Bot
+  Bot,
+  ExternalLink
 } from 'lucide-react';
 import useSpeechRecognition from '../hooks/useSpeechRecognition';
 import { supportsToggleableThinking, supportsBrowserAgent } from '../utils/modelCapabilities';
@@ -31,6 +32,11 @@ import {
   ComposerFooter
 } from './composer';
 import SlashCommandMenu, { filterSlashCommands } from './chat/SlashCommandMenu';
+import StudioMentionMenu, {
+  extractAtMention,
+  filterStudioMentions,
+  STUDIO_MENTION_ICON_MAP
+} from './chat/StudioMentionMenu';
 
 const LOCAL_TOOL_ITEMS = [
   { id: 'browser_agent', label: 'Live Browser', desc: 'Live browser preview & autonomous agent' },
@@ -101,6 +107,7 @@ export default function ChatComposer({
   seed,
   forcedTool = null,
   setForcedTool = null,
+  onOpenStudio = null,
   activeLoraId,
   loraScale,
   availableModels,
@@ -154,6 +161,9 @@ export default function ChatComposer({
     };
   }, []);
   const [inChatSlashIndex, setInChatSlashIndex] = useState(0);
+  const [cursorPos, setCursorPos] = useState(0);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const [mentionDismissed, setMentionDismissed] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
   const [availableSkills, setAvailableSkills] = useState(() => loadCustomSkills());
@@ -410,6 +420,80 @@ export default function ChatComposer({
 
   const isInChatSlashOpen = showInChatTools || (typeof input === 'string' && input.startsWith('/') && !input.includes(' ') && inChatSlashMatches.length > 0);
 
+  const activeAtMention = useMemo(() => {
+    if (showInChatTools) return null;
+    return extractAtMention(input || '', cursorPos);
+  }, [showInChatTools, input, cursorPos]);
+
+  const mentionMatches = useMemo(() => {
+    if (!activeAtMention) return [];
+    return filterStudioMentions(activeAtMention.query);
+  }, [activeAtMention]);
+
+  const isMentionOpen = Boolean(activeAtMention && !mentionDismissed && !showSlashMenu && !isInChatSlashOpen);
+
+  useEffect(() => {
+    if (!activeAtMention) {
+      setMentionDismissed(false);
+      setMentionIndex(0);
+    }
+  }, [activeAtMention]);
+
+  const handleSelectStudioMention = useCallback((item) => {
+    if (!item) return;
+    if (!internetEnabled && !item.offlineCapable) return;
+
+    const currentVal = typeof input === 'string' ? input : '';
+    const mention = activeAtMention || extractAtMention(currentVal, cursorPos);
+    if (mention) {
+      const before = currentVal.slice(0, mention.startIndex);
+      const after = currentVal.slice(mention.endIndex);
+      const cleanedAfter = after.startsWith(' ') ? after.slice(1) : after;
+      const nextVal = `${before}${cleanedAfter}`.replace(/^\s+/, '');
+      setInput(nextVal);
+      const nextCursor = Math.min(before.length, nextVal.length);
+      setCursorPos(nextCursor);
+      setTimeout(() => {
+        if (textareaRef.current) {
+          textareaRef.current.focus();
+          try {
+            textareaRef.current.setSelectionRange(nextCursor, nextCursor);
+          } catch {}
+          adjustTextareaHeight(textareaRef.current);
+        }
+      }, 20);
+    } else {
+      setTimeout(() => textareaRef.current?.focus(), 20);
+    }
+
+    setMentionDismissed(false);
+    setMentionIndex(0);
+
+    if (item.kind === 'action') {
+      if (item.action === 'sketch' && onOpenSketch) {
+        onOpenSketch();
+      } else if (item.action === 'studio' && item.studioId && onOpenStudio) {
+        onOpenStudio(item.studioId);
+      }
+      return;
+    }
+
+    if (item.kind === 'mode' && item.mode) {
+      if (setMode) setMode(item.mode);
+      if (item.mode === 'research' && setUseWebSearch) setUseWebSearch(true);
+      if (setForcedTool) setForcedTool(null);
+      return;
+    }
+
+    if (setForcedTool) {
+      setForcedTool({
+        ...item,
+        command: item.command,
+        toolId: item.toolId
+      });
+    }
+  }, [internetEnabled, input, cursorPos, activeAtMention, setInput, onOpenSketch, onOpenStudio, setMode, setUseWebSearch, setForcedTool, adjustTextareaHeight]);
+
   const handleSelectInChatTool = useCallback((cmdObj) => {
     if (!cmdObj) return;
     if (!internetEnabled && !cmdObj.offlineCapable) return;
@@ -423,6 +507,36 @@ export default function ChatComposer({
   }, [internetEnabled, setForcedTool, input, setInput]);
 
   const handleKeyDown = (e) => {
+    if (isMentionOpen) {
+      if (e.key === 'ArrowDown' && mentionMatches.length > 0) {
+        e.preventDefault();
+        setMentionIndex((prev) => (prev + 1) % mentionMatches.length);
+        return;
+      }
+      if (e.key === 'ArrowUp' && mentionMatches.length > 0) {
+        e.preventDefault();
+        setMentionIndex((prev) => (prev - 1 + mentionMatches.length) % mentionMatches.length);
+        return;
+      }
+      if (((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') && mentionMatches.length > 0) {
+        e.preventDefault();
+        const picked = mentionMatches[mentionIndex % mentionMatches.length];
+        if (picked && (internetEnabled || picked.offlineCapable)) {
+          handleSelectStudioMention(picked);
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMentionDismissed(true);
+        return;
+      }
+    }
+    if (e.key === 'Backspace' && !input && forcedTool && setForcedTool) {
+      e.preventDefault();
+      setForcedTool(null);
+      return;
+    }
     if (isInChatSlashOpen && inChatSlashMatches.length > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -814,27 +928,56 @@ export default function ChatComposer({
             }}
           />
 
+          {/* Animated @ Studio Tool Mention Menu */}
+          <StudioMentionMenu
+            isOpen={isMentionOpen}
+            query={activeAtMention?.query || ''}
+            selectedIndex={mentionIndex}
+            internetEnabled={internetEnabled}
+            hasWallpaper={hasWallpaper}
+            anchorRef={composerBoxRef}
+            onHoverIndex={setMentionIndex}
+            onSelect={handleSelectStudioMention}
+            onClose={() => setMentionDismissed(true)}
+          />
+
           {/* Active Forced Tool Chip */}
-          {forcedTool && (
-            <div className="px-4 pt-2.5 flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                <Wrench size={11} />
-                <span>{forcedTool.label}</span>
-                <code className="text-[10px] opacity-75">{forcedTool.command}</code>
-                {forcedTool.offlineCapable && (
-                  <span className="px-1 py-0.2 rounded bg-emerald-500/20 text-[9px]">Offline</span>
-                )}
-                <button
-                  type="button"
-                  aria-label={`Clear ${forcedTool.label} tool`}
-                  onClick={() => setForcedTool && setForcedTool(null)}
-                  className="ml-0.5 hover:text-rose-500 cursor-pointer"
-                >
-                  <X size={11} />
-                </button>
-              </span>
-            </div>
-          )}
+          {forcedTool && (() => {
+            const ChipIcon = (forcedTool.iconName && STUDIO_MENTION_ICON_MAP[forcedTool.iconName]) || Wrench;
+            const chipClasses =
+              forcedTool.chipClass ||
+              'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30';
+            return (
+              <div className="px-4 pt-2.5 flex items-center gap-2 flex-wrap">
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${chipClasses}`}>
+                  <ChipIcon size={11} className="shrink-0" />
+                  <span>{forcedTool.command?.startsWith('@') ? forcedTool.command : forcedTool.label}</span>
+                  {forcedTool.command && !forcedTool.command.startsWith('@') && (
+                    <code className="text-[10px] opacity-75">{forcedTool.command}</code>
+                  )}
+                  {forcedTool.needsWorkspace && forcedTool.studioId && onOpenStudio && (
+                    <button
+                      type="button"
+                      title={`Open full ${forcedTool.label} studio workspace`}
+                      aria-label={`Open full ${forcedTool.label} studio workspace`}
+                      onClick={() => onOpenStudio(forcedTool.studioId)}
+                      className="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer transition-colors"
+                    >
+                      <ExternalLink size={10} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label={`Clear ${forcedTool.label} tool`}
+                    onClick={() => setForcedTool && setForcedTool(null)}
+                    className="ml-0.5 hover:text-rose-500 cursor-pointer"
+                  >
+                    <X size={11} />
+                  </button>
+                </span>
+              </div>
+            );
+          })()}
 
           {/* Row 1: Attachments / Chips + Auto-resizing Textarea */}
           <AttachmentPreview
@@ -930,7 +1073,16 @@ export default function ChatComposer({
               value={input}
               onChange={(e) => {
                 setInput(e.target.value);
+                setCursorPos(e.target.selectionStart ?? e.target.value.length);
+                setMentionDismissed(false);
+                setMentionIndex(0);
                 adjustTextareaHeight(e.target);
+              }}
+              onClick={(e) => setCursorPos(e.target.selectionStart ?? (input || '').length)}
+              onKeyUp={(e) => {
+                if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+                  setCursorPos(e.target.selectionStart ?? (input || '').length);
+                }
               }}
               onPaste={handlePaste}
               onFocus={() => setIsInputFocused(true)}

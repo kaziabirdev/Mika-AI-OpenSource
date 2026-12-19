@@ -1024,6 +1024,7 @@ function App() {
               <ChatComposer
               forcedTool={chat.forcedTool}
               setForcedTool={chat.setForcedTool}
+              onOpenStudio={openStudio}
               mode={chat.mode}
               setMode={chat.setMode}
               isDeepResearchMode={chat.isDeepResearchMode}
