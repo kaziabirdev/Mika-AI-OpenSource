@@ -14,6 +14,11 @@ pillow>=10.2.0
 imageio>=2.34.0
 imageio-ffmpeg>=0.4.9
 
+# Data Visualization & Python Sandbox
+matplotlib>=3.8.0
+numpy>=1.26.0
+pandas>=2.1.0
+
 # AI & Inference Engines (Cross-Platform CPU / CUDA)
 torch>=2.2.0
 diffusers>=0.29.0
