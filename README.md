@@ -2,6 +2,24 @@
 
 **Mika AI** is a private, local-first, cross-platform AI desktop studio for **Linux, Windows, and macOS** that brings local GGUF models, cloud APIs, multimodal vision & video, autonomous desktop control, and creative/developer studios together in one native desktop window.
 
+## 🎬 Launch Trailer
+
+https://github.com/user-attachments/assets/c279586e-db04-46a2-93f5-fc54ddf85384
+
+## ⬇️ Download Mika AI
+
+| Platform | Package | Download |
+| :--- | :--- | :--- |
+| **Windows (x64)** | `Mika-AI-Windows-Setup.exe` | [Download latest release](https://github.com/kaziabirdev/Mika-AI-OpenSource/releases/latest) |
+| **Linux (x86_64)** | `Mika-AI-Linux-x86_64.AppImage` | [Download latest release](https://github.com/kaziabirdev/Mika-AI-OpenSource/releases/latest) |
+| **macOS** | `Mika-AI-macOS.dmg` | [Download latest release](https://github.com/kaziabirdev/Mika-AI-OpenSource/releases/latest) |
+
+### First-Run Notes
+
+- **Windows:** If SmartScreen appears, click **More info → Run anyway**.
+- **Linux:** Run `chmod +x Mika-AI-Linux-x86_64.AppImage` (or enable "Executable as Program"), then double-click.
+- **macOS:** Drag Mika AI to **Applications**; on first launch, **Right-click → Open**.
+
 ---
 
 ## Highlights
