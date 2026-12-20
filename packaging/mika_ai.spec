@@ -7,10 +7,16 @@ data directories (`~/.local/share/MikaAI`, `%LOCALAPPDATA%\\MikaAI`,
 `~/Library/Application Support/MikaAI`) so app updates never wipe user data.
 """
 
+import importlib.util
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import (
+    collect_all,
+    collect_data_files,
+    collect_dynamic_libs,
+    collect_submodules,
+)
 
 REPO_ROOT = Path(SPECPATH).resolve().parent
 BACKEND_DIR = REPO_ROOT / "backend"
@@ -18,6 +24,7 @@ FRONTEND_BUILD = REPO_ROOT / "frontend" / "build"
 
 # Collect bundled read-only data directories (strictly excluding data/, models/, venv/, node_modules/)
 datas = []
+binaries = []
 if FRONTEND_BUILD.is_dir():
     datas.append((str(FRONTEND_BUILD), "frontend/build"))
 
@@ -63,6 +70,77 @@ for pkg in ("routes", "services", "catalogs", "core"):
         except Exception:
             pass
 
+_BLOAT_MARKERS = (
+    "nvidia",
+    "triton",
+    "libcublas",
+    "libcudnn",
+    "libnccl",
+    "libcufft",
+    "libcurand",
+    "libcusolver",
+    "libcusparse",
+)
+
+
+def _is_bloat(entry_str: str) -> bool:
+    low = entry_str.lower()
+    return any(marker in low for marker in _BLOAT_MARKERS)
+
+
+def _collect_pkg(pkg_name: str, full: bool = True) -> None:
+    """Safely collect binaries, data files, and optionally submodules for a package."""
+    try:
+        if importlib.util.find_spec(pkg_name) is None:
+            return
+    except Exception:
+        return
+
+    try:
+        if full:
+            pkg_datas, pkg_binaries, pkg_hidden = collect_all(pkg_name)
+            datas.extend(d for d in pkg_datas if not _is_bloat(str(d[0])))
+            binaries.extend(b for b in pkg_binaries if not _is_bloat(str(b[0])))
+            hiddenimports.extend(h for h in pkg_hidden if not _is_bloat(h))
+        else:
+            pkg_datas = collect_data_files(pkg_name)
+            pkg_binaries = collect_dynamic_libs(pkg_name)
+            datas.extend(d for d in pkg_datas if not _is_bloat(str(d[0])))
+            binaries.extend(b for b in pkg_binaries if not _is_bloat(str(b[0])))
+    except Exception:
+        pass
+
+
+# Bundle native shared libraries & runtime data for core + optional packages
+# (without pulling in CUDA/NVIDIA bloat).
+for _pkg in ("llama_cpp", "webview", "faster_whisper", "ctranslate2", "onnxruntime", "tiktoken"):
+    _collect_pkg(_pkg, full=True)
+
+for _pkg in ("certifi", "imageio_ffmpeg", "PIL"):
+    _collect_pkg(_pkg, full=False)
+
+# Belt-and-suspenders: explicitly ensure llama_cpp/lib native libraries & shaders
+# (libllama.dylib/.so, llama.dll, libggml*, libmtmd*, ggml-metal.metal) are bundled.
+try:
+    _llama_spec = importlib.util.find_spec("llama_cpp")
+    if _llama_spec and _llama_spec.submodule_search_locations:
+        _llama_lib_dir = Path(_llama_spec.submodule_search_locations[0]) / "lib"
+        if _llama_lib_dir.is_dir():
+            _existing_bin_srcs = {str(Path(b[0]).resolve()) for b in binaries}
+            for _item in _llama_lib_dir.iterdir():
+                if not _item.is_file():
+                    continue
+                _resolved = str(_item.resolve())
+                if _is_bloat(_resolved) or _resolved in _existing_bin_srcs:
+                    continue
+                if _item.suffix.lower() in (".so", ".dylib", ".dll") or ".so." in _item.name:
+                    binaries.append((str(_item), "llama_cpp/lib"))
+                    _existing_bin_srcs.add(_resolved)
+                elif _item.suffix.lower() in (".metal", ".metallib"):
+                    datas.append((str(_item), "llama_cpp/lib"))
+except Exception:
+    pass
+
 excludes = [
     "nvidia",
     "triton",
@@ -91,7 +169,7 @@ if sys.platform == "win32":
 a = Analysis(
     [str(REPO_ROOT / "launcher.py")],
     pathex=[str(REPO_ROOT), str(BACKEND_DIR)],
-    binaries=[],
+    binaries=binaries,
     datas=datas,
     hiddenimports=sorted(set(hiddenimports)),
     hookspath=[],

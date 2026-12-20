@@ -31,7 +31,15 @@ from urllib.parse import urlparse
 import requests
 import psutil
 from PyPDF2 import PdfReader
-from llama_cpp import Llama
+try:
+    from llama_cpp import Llama
+    LLAMA_CPP_AVAILABLE = True
+    LLAMA_CPP_IMPORT_ERROR = None
+except (ImportError, OSError, FileNotFoundError, RuntimeError) as _llama_err:
+    Llama = None
+    LLAMA_CPP_AVAILABLE = False
+    LLAMA_CPP_IMPORT_ERROR = str(_llama_err)
+    print(f"⚠️ Local GGUF runtime (llama_cpp) unavailable at startup: {_llama_err}. Cloud APIs and Studio tools remain available.")
 from huggingface_hub import hf_hub_url
 
 try:

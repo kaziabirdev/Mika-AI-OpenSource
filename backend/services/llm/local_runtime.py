@@ -9,7 +9,15 @@ import threading
 from pathlib import Path
 
 import psutil
-from llama_cpp import Llama
+try:
+    from llama_cpp import Llama
+    LLAMA_CPP_AVAILABLE = True
+    LLAMA_CPP_IMPORT_ERROR = None
+except (ImportError, OSError, FileNotFoundError, RuntimeError) as _llama_err:
+    Llama = None
+    LLAMA_CPP_AVAILABLE = False
+    LLAMA_CPP_IMPORT_ERROR = str(_llama_err)
+    print(f"⚠️ Local GGUF runtime (llama_cpp) unavailable: {_llama_err}. Cloud APIs and Studio tools remain available.")
 
 from config import (
     BACKEND_DIR,
@@ -321,6 +329,15 @@ def get_or_load_llm(requested_model_id=None):
             pass
 
         # 5. Dynamically initialize llama_cpp.Llama
+        if Llama is None:
+            err_msg = (
+                "Local GGUF inference engine (llama_cpp) is unavailable on this machine"
+                + (f": {LLAMA_CPP_IMPORT_ERROR}" if LLAMA_CPP_IMPORT_ERROR else "")
+                + ". Cloud APIs and Studio tools remain available."
+            )
+            print(f"⚠️ {err_msg}")
+            return None, err_msg
+
         print(f"🧠 Dynamically initializing LLM '{target_id}' from exact path: {target_path}...")
         try:
             hw_info = get_system_hardware_info()
