@@ -58,6 +58,12 @@ jobs:
           echo "=== Final Linux AppImage size ==="
           ls -lh dist/Mika-AI-Linux-x86_64.AppImage
 
+      - name: Smoke test frozen Linux binary (--headless-check)
+        env:
+          MIKA_USE_USER_DATA: '1'
+        run: |
+          ./dist/MikaAI/MikaAI --headless-check
+
       - name: Upload Linux AppImage artifact
         uses: actions/upload-artifact@v4
         with:
@@ -96,6 +102,13 @@ jobs:
       - name: Build PyInstaller Windows bundle
         run: |
           python -m PyInstaller --noconfirm --clean packaging/mika_ai.spec
+
+      - name: Smoke test frozen Windows binary (--headless-check)
+        shell: pwsh
+        env:
+          MIKA_USE_USER_DATA: '1'
+        run: |
+          .\dist\MikaAI\MikaAI.exe --headless-check
 
       - name: Build Inno Setup Installer
         shell: pwsh
@@ -149,6 +162,12 @@ jobs:
         run: |
           chmod +x packaging/build_macos_dmg.sh
           ./packaging/build_macos_dmg.sh
+
+      - name: Smoke test frozen macOS binary (--headless-check)
+        env:
+          MIKA_USE_USER_DATA: '1'
+        run: |
+          ./dist/MikaAI.app/Contents/MacOS/MikaAI --headless-check
 
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
