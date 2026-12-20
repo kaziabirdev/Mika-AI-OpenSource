@@ -148,7 +148,7 @@ export default function MikaSelect({
         onKeyDown={handleKeyDown}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-[var(--mika-surface)] border border-[var(--mika-border)] rounded-xl text-xs font-medium text-[var(--mika-text)] hover:border-emerald-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/35 disabled:opacity-50 transition-colors cursor-pointer ${className}`}
+        className={`w-full flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 dark:bg-[#11151f] border border-slate-200 dark:border-[#2e3640] rounded-xl text-xs font-medium text-slate-900 dark:text-[#e6edf3] hover:border-[var(--mika-accent-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mika-accent-soft)] disabled:opacity-50 transition-colors cursor-pointer ${className}`}
       >
         <span className="truncate">{selectedOption ? selectedOption.label : placeholder}</span>
         <ChevronDown
@@ -169,7 +169,7 @@ export default function MikaSelect({
             left: coords.left,
             width: coords.width,
           }}
-          className="rounded-xl border border-[var(--mika-border)] bg-white dark:bg-[#18181b] shadow-2xl p-1.5 z-[140] max-h-72 flex flex-col"
+          className="rounded-xl border border-slate-200 dark:border-[#2e3640] bg-white dark:bg-[#161b24] shadow-2xl p-1.5 z-[140] max-h-72 flex flex-col"
         >
           {showSearch && (
             <div className="relative mb-1.5 shrink-0">
@@ -208,14 +208,22 @@ export default function MikaSelect({
                         aria-selected={isSelected}
                         disabled={opt.disabled}
                         onClick={() => handleSelect(opt)}
+                        style={
+                          isSelected
+                            ? {
+                                backgroundColor: 'var(--mika-accent-soft)',
+                                color: 'var(--mika-accent-text)',
+                              }
+                            : undefined
+                        }
                         className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium'
-                            : 'text-[var(--mika-text)] hover:bg-black/5 dark:hover:bg-white/5'
+                            ? 'font-semibold'
+                            : 'text-slate-800 dark:text-[#e6edf3] hover:bg-slate-100 dark:hover:bg-[#232a33]'
                         } ${opt.disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
                       >
                         <span className="truncate">{opt.label}</span>
-                        {isSelected && <Check size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />}
+                        {isSelected && <Check size={13} className="shrink-0" style={{ color: 'var(--mika-accent)' }} />}
                       </button>
                     );
                   })}

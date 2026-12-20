@@ -14,7 +14,8 @@ import {
   Database,
   User,
   Palette,
-  Brain
+  Brain,
+  KeyRound
 } from 'lucide-react';
 import MemoryPanel from './MemoryPanel';
 import OfflineEnginesTab from './settings/OfflineEnginesTab';
@@ -22,9 +23,9 @@ import MikaSelect from './common/MikaSelect';
 import {
   AppearanceTab,
   ModelsTab,
+  CloudApisTab,
   VoiceTab,
   DataTab,
-  ApiKeysTab,
   ProfileTab,
   AboutTab,
   CLOUD_PROVIDERS_CONFIG,
@@ -38,6 +39,7 @@ export { CLOUD_PROVIDERS_CONFIG, INSTRUCTION_PRESETS };
 export const SETTINGS_TABS = [
   'General',
   'Models',
+  'Cloud APIs',
   'Personalization',
   'Voice & Speech',
   'Data & Privacy',
@@ -47,6 +49,7 @@ export const SETTINGS_TABS = [
 export const TAB_ICONS = {
   'General': Palette,
   'Models': Bot,
+  'Cloud APIs': KeyRound,
   'Personalization': User,
   'Voice & Speech': Sparkles,
   'Data & Privacy': Database,
@@ -134,13 +137,22 @@ export default function SettingsModal({
     if (!settingsTab) return 'General';
     const s = settingsTab.toLowerCase().trim();
     if (s === 'general' || s.includes('appearance')) return 'General';
-    if (s.includes('model') || s.includes('ai & model') || s.includes('api') || s.includes('key')) return 'Models';
+    if (s.includes('api') || s.includes('key') || s.includes('cloud')) return 'Cloud APIs';
+    if (s.includes('model') || s.includes('ai & model')) return 'Models';
     if (s.includes('personalization') || s.includes('profile') || s.includes('memory')) return 'Personalization';
     if (s.includes('voice') || s.includes('companion') || s.includes('speech')) return 'Voice & Speech';
     if (s.includes('data') || s.includes('privacy') || s.includes('legal') || s.includes('about') || s.includes('safety')) return 'Data & Privacy';
     if (s.includes('advanced') || s.includes('engine')) return 'Advanced';
     return SETTINGS_TABS.includes(settingsTab) ? settingsTab : 'General';
   }, [settingsTab]);
+
+  const connectedCloudKeyCount = useMemo(() => {
+    return CLOUD_PROVIDERS_CONFIG.reduce((acc, prov) => {
+      const hasLocal = Boolean(apiKeys?.[prov.key] && String(apiKeys[prov.key]).trim().length > 0);
+      const hasBackend = Boolean(backendKeyStatus?.[prov.key]);
+      return acc + (hasLocal || hasBackend ? 1 : 0);
+    }, 0);
+  }, [apiKeys, backendKeyStatus]);
 
   // 1. Theme & Language State
   const [theme, setTheme] = useState(() => {
@@ -769,7 +781,19 @@ export default function SettingsModal({
                     }`}
                   >
                     <Icon size={15} className={isSelected ? 'text-emerald-600' : 'text-gray-400'} />
-                    <span className="truncate">{t(`settings.tabs.${tabKey}`, tab)}</span>
+                    <span className="truncate flex-1">{t(`settings.tabs.${tabKey}`, tab)}</span>
+                    {tab === 'Cloud APIs' && connectedCloudKeyCount > 0 && (
+                      <span
+                        className="inline-flex items-center justify-center leading-none min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold shrink-0"
+                        style={{
+                          backgroundColor: 'var(--mika-accent-soft)',
+                          color: 'var(--mika-accent-text)'
+                        }}
+                        title={`${connectedCloudKeyCount} cloud provider${connectedCloudKeyCount === 1 ? '' : 's'} connected`}
+                      >
+                        {connectedCloudKeyCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -870,15 +894,17 @@ export default function SettingsModal({
                       handleInstructionsBlur={handleInstructionsBlur}
                       applyPreset={applyPreset}
                     />
-                    <div className="pt-6 border-t border-gray-200 dark:border-gray-800">
-                      <ApiKeysTab
-                        apiKeys={apiKeys}
-                        saveApiKeys={handleSaveApiKeysWithToast}
-                        showKeyVisibility={showKeyVisibility}
-                        setShowKeyVisibility={setShowKeyVisibility}
-                      />
-                    </div>
                   </div>
+                )}
+
+                {/* TAB 2B: Cloud APIs (Dedicated Provider Key Management) */}
+                {activeTab === 'Cloud APIs' && (
+                  <CloudApisTab
+                    apiKeys={apiKeys}
+                    saveApiKeys={handleSaveApiKeysWithToast}
+                    showKeyVisibility={showKeyVisibility}
+                    setShowKeyVisibility={setShowKeyVisibility}
+                  />
                 )}
 
                 {/* TAB 3: Personalization (Profile + Custom Instructions + Memory) */}

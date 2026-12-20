@@ -22,6 +22,7 @@ import {
   Search
 } from 'lucide-react';
 import { API_BASE_URL } from '../utils/apiConfig';
+import MikaSelect from './common/MikaSelect';
 
 const CATEGORY_TABS = [
   { id: 'all', label: 'All' },
@@ -714,17 +715,18 @@ export default function UniversalModelHub({
                     <span>Auto-download paired Vision projector (`mmproj`) for `@desktop`</span>
                   </label>
                   {hfResult.mmproj_files.length > 1 ? (
-                    <select
-                      value={hfSelectedMmprojIdx}
-                      onChange={(e) => setHfSelectedMmprojIdx(Number(e.target.value))}
-                      className="px-2 py-1 rounded-lg text-[11px] bg-white dark:bg-[#11151f] border border-indigo-200 dark:border-indigo-800 text-slate-800 dark:text-slate-200"
-                    >
-                      {hfResult.mmproj_files.map((mm, idx) => (
-                        <option key={mm.path} value={idx}>
-                          {mm.filename} ({mm.size_human})
-                        </option>
-                      ))}
-                    </select>
+                    <div className="min-w-[200px]">
+                      <MikaSelect
+                        value={hfSelectedMmprojIdx}
+                        onChange={(val) => setHfSelectedMmprojIdx(Number(val))}
+                        searchable={false}
+                        className="!py-1 !text-[11px]"
+                        options={hfResult.mmproj_files.map((mm, idx) => ({
+                          value: idx,
+                          label: `${mm.filename} (${mm.size_human})`
+                        }))}
+                      />
+                    </div>
                   ) : (
                     <span className="text-[11px] text-indigo-700 dark:text-indigo-300 font-mono">
                       {hfResult.mmproj_files[0].filename} ({hfResult.mmproj_files[0].size_human})
@@ -846,30 +848,32 @@ export default function UniversalModelHub({
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-[#8b949e] mb-1">
                   Category
                 </label>
-                <select
+                <MikaSelect
                   value={localCategory}
-                  onChange={(e) => setLocalCategory(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl text-xs bg-slate-50 dark:bg-[#0f141e] border border-slate-200 dark:border-[#2e3640] text-slate-900 dark:text-[#e6edf3]"
-                >
-                  <option value="custom">Custom / Imported</option>
-                  <option value="vision">Vision & Desktop</option>
-                  <option value="reasoning">Reasoning</option>
-                  <option value="chat">Chat</option>
-                  <option value="voice">Voice / STT</option>
-                </select>
+                  onChange={(val) => setLocalCategory(val)}
+                  searchable={false}
+                  options={[
+                    { value: 'custom', label: 'Custom / Imported' },
+                    { value: 'vision', label: 'Vision & Desktop' },
+                    { value: 'reasoning', label: 'Reasoning' },
+                    { value: 'chat', label: 'Chat' },
+                    { value: 'voice', label: 'Voice / STT' },
+                  ]}
+                />
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-[#8b949e] mb-1">
                   Storage Mode
                 </label>
-                <select
+                <MikaSelect
                   value={localMode}
-                  onChange={(e) => setLocalMode(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl text-xs bg-slate-50 dark:bg-[#0f141e] border border-slate-200 dark:border-[#2e3640] text-slate-900 dark:text-[#e6edf3]"
-                >
-                  <option value="reference">Reference in place</option>
-                  <option value="copy">Copy to Models dir</option>
-                </select>
+                  onChange={(val) => setLocalMode(val)}
+                  searchable={false}
+                  options={[
+                    { value: 'reference', label: 'Reference in place' },
+                    { value: 'copy', label: 'Copy to Models dir' },
+                  ]}
+                />
               </div>
             </div>
           </div>
@@ -965,25 +969,26 @@ export default function UniversalModelHub({
                   {fam.description}
                 </p>
 
-                {/* Version / Quantization Picker */}
+                {/* Version / Quantization Picker (Custom Theme-Aware Dropdown) */}
                 <div className="flex items-center gap-2">
                   <label className="text-[11px] font-semibold text-slate-500 dark:text-[#8b949e] shrink-0 flex items-center gap-1">
                     <Layers size={11} /> Version:
                   </label>
-                  <select
-                    value={ver.id}
-                    onChange={(e) => setSelectedVersions(prev => ({ ...prev, [fam.id]: e.target.value }))}
-                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-[#11151f] border border-slate-200 dark:border-[#2e3640] text-slate-900 dark:text-[#e6edf3] focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
-                  >
-                    {(fam.versions || []).map(v => {
-                      const vDl = llmDownloadStates[v.id]?.status === 'downloaded' || v.downloaded;
-                      return (
-                        <option key={v.id} value={v.id}>
-                          {v.version_label || v.name} — {v.size_gb} GB{vDl ? ' ✓' : ''}
-                        </option>
-                      );
-                    })}
-                  </select>
+                  <div className="flex-1 min-w-0">
+                    <MikaSelect
+                      value={ver.id}
+                      onChange={(val) => setSelectedVersions(prev => ({ ...prev, [fam.id]: val }))}
+                      searchable={false}
+                      className="!py-1.5"
+                      options={(fam.versions || []).map(v => {
+                        const vDl = llmDownloadStates[v.id]?.status === 'downloaded' || v.downloaded;
+                        return {
+                          value: v.id,
+                          label: `${v.version_label || v.name} — ${v.size_gb} GB${vDl ? ' ✓' : ''}`,
+                        };
+                      })}
+                    />
+                  </div>
                 </div>
               </div>
 
