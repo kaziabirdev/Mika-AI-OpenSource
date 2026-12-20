@@ -22,8 +22,10 @@ import {
   ExternalLink,
   AtSign,
   Eye,
-  AlertTriangle
+  AlertTriangle,
+  Monitor
 } from 'lucide-react';
+import { API_BASE_URL } from '../utils/apiConfig';
 import useSpeechRecognition from '../hooks/useSpeechRecognition';
 import { supportsToggleableThinking, supportsBrowserAgent } from '../utils/modelCapabilities';
 import { resolveActiveModelCapabilities } from '../utils/mediaAttachments';
@@ -185,6 +187,50 @@ export default function ChatComposer({
   const [isDragging, setIsDragging] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
   const [availableSkills, setAvailableSkills] = useState(() => loadCustomSkills());
+  const [desktopHudRunning, setDesktopHudRunning] = useState(false);
+  const [desktopHudBusy, setDesktopHudBusy] = useState(false);
+  const [desktopHudNotice, setDesktopHudNotice] = useState('');
+
+  const isDesktopToolActive = Boolean(
+    forcedTool?.toolId === 'desktop_control' ||
+    forcedTool?.command === '@desktop' ||
+    /\B@desktop\b/i.test(String(input || ''))
+  );
+
+  useEffect(() => {
+    if (!isDesktopToolActive) return undefined;
+    let active = true;
+    fetch(`${API_BASE_URL}/api/desktop/hud/status`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (active && d && typeof d.running === 'boolean') {
+          setDesktopHudRunning(d.running);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isDesktopToolActive]);
+
+  const handleToggleDesktopHud = useCallback(async () => {
+    if (desktopHudBusy) return;
+    setDesktopHudBusy(true);
+    setDesktopHudNotice('');
+    try {
+      const endpoint = desktopHudRunning ? '/api/desktop/hud/stop' : '/api/desktop/hud/start';
+      const res = await fetch(`${API_BASE_URL}${endpoint}`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        setDesktopHudRunning(false);
+        setDesktopHudNotice(data.error || 'Could not launch Floating HUD.');
+      } else {
+        setDesktopHudRunning(Boolean(data.running));
+      }
+    } catch (err) {
+      setDesktopHudNotice('Unable to reach backend for Floating HUD.');
+    } finally {
+      setDesktopHudBusy(false);
+    }
+  }, [desktopHudBusy, desktopHudRunning]);
 
   const canToggleThinking = supportsToggleableThinking(activeLlmModel?.id || activeLlmModel);
   const isBrowserToolEnabled = enabledTools?.browser_agent !== false;
@@ -1091,40 +1137,73 @@ export default function ChatComposer({
             }}
           />
 
-          {/* Active Forced Tool Chip */}
-          {forcedTool && (() => {
-            const ChipIcon = (forcedTool.iconName && STUDIO_MENTION_ICON_MAP[forcedTool.iconName]) || Wrench;
+          {/* Active Forced Tool Chip (and @desktop Floating HUD trigger) */}
+          {(forcedTool || isDesktopToolActive) && (() => {
+            const ChipIcon = (forcedTool?.iconName && STUDIO_MENTION_ICON_MAP[forcedTool.iconName]) || Wrench;
             const chipClasses =
-              forcedTool.chipClass ||
+              forcedTool?.chipClass ||
               'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30';
             return (
               <div className="px-4 pt-2.5 flex items-center gap-2 flex-wrap">
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${chipClasses}`}>
-                  <ChipIcon size={11} className="shrink-0" />
-                  <span>{forcedTool.command?.startsWith('@') ? forcedTool.command : forcedTool.label}</span>
-                  {forcedTool.command && !forcedTool.command.startsWith('@') && (
-                    <code className="text-[10px] opacity-75">{forcedTool.command}</code>
-                  )}
-                  {forcedTool.needsWorkspace && forcedTool.studioId && onOpenStudio && (
+                {forcedTool && (
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${chipClasses}`}>
+                    <ChipIcon size={11} className="shrink-0" />
+                    <span>{forcedTool.command?.startsWith('@') ? forcedTool.command : forcedTool.label}</span>
+                    {forcedTool.command && !forcedTool.command.startsWith('@') && (
+                      <code className="text-[10px] opacity-75">{forcedTool.command}</code>
+                    )}
+                    {forcedTool.needsWorkspace && forcedTool.studioId && onOpenStudio && (
+                      <button
+                        type="button"
+                        title={`Open full ${forcedTool.label} studio workspace`}
+                        aria-label={`Open full ${forcedTool.label} studio workspace`}
+                        onClick={() => onOpenStudio(forcedTool.studioId)}
+                        className="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer transition-colors"
+                      >
+                        <ExternalLink size={10} />
+                      </button>
+                    )}
                     <button
                       type="button"
-                      title={`Open full ${forcedTool.label} studio workspace`}
-                      aria-label={`Open full ${forcedTool.label} studio workspace`}
-                      onClick={() => onOpenStudio(forcedTool.studioId)}
-                      className="p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer transition-colors"
+                      aria-label={`Clear ${forcedTool.label} tool`}
+                      onClick={() => setForcedTool && setForcedTool(null)}
+                      className="ml-0.5 hover:text-rose-500 cursor-pointer"
                     >
-                      <ExternalLink size={10} />
+                      <X size={11} />
                     </button>
-                  )}
+                  </span>
+                )}
+
+                {isDesktopToolActive && (
                   <button
                     type="button"
-                    aria-label={`Clear ${forcedTool.label} tool`}
-                    onClick={() => setForcedTool && setForcedTool(null)}
-                    className="ml-0.5 hover:text-rose-500 cursor-pointer"
+                    disabled={desktopHudBusy}
+                    onClick={handleToggleDesktopHud}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
+                      desktopHudRunning
+                        ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800 hover:bg-rose-100'
+                        : 'bg-white dark:bg-[#1a1f27] text-slate-800 dark:text-[#e6edf3] border-[var(--mika-accent-border)] hover:bg-[var(--mika-accent-soft)]'
+                    }`}
+                    title={desktopHudRunning ? 'Close Floating Desktop Voice HUD' : 'Launch always-on-top Floating Desktop Voice HUD'}
                   >
-                    <X size={11} />
+                    <Monitor size={11} className="shrink-0" style={!desktopHudRunning ? { color: 'var(--mika-accent)' } : undefined} />
+                    <span>{desktopHudBusy ? 'Starting...' : desktopHudRunning ? 'Close HUD' : 'Launch Floating HUD'}</span>
                   </button>
-                </span>
+                )}
+
+                {desktopHudNotice && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-medium bg-amber-50 dark:bg-[#231b11] text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/80">
+                    <AlertTriangle size={11} className="text-amber-600 shrink-0" />
+                    <span>{desktopHudNotice}</span>
+                    <button
+                      type="button"
+                      onClick={() => setDesktopHudNotice('')}
+                      className="ml-0.5 hover:text-amber-950 cursor-pointer"
+                    >
+                      <X size={10} />
+                    </button>
+                  </span>
+                )}
               </div>
             );
           })()}

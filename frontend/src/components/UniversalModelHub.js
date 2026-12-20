@@ -368,8 +368,8 @@ export default function UniversalModelHub({
         )}
 
         {/* Action buttons row */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-[11px] text-slate-500 dark:text-[#8b949e] truncate">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[11px] text-slate-500 dark:text-[#8b949e] min-w-0">
             <span>{ver.size_gb} GB</span>
             {ver.supports_vision && ver.mmproj_size_gb > 0 && (
               <span className="ml-1 text-indigo-600 dark:text-indigo-400">

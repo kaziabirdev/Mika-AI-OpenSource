@@ -740,10 +740,10 @@ export default function SettingsModal({
             initial={{ opacity: 0, scale: 0.95 }} 
             animate={{ opacity: 1, scale: 1 }} 
             exit={{ opacity: 0, scale: 0.95 }} 
-            className="bg-white dark:bg-[#161b22] border border-transparent dark:border-[#2a3038] rounded-2xl shadow-2xl w-[95vw] max-w-[820px] h-[88dvh] max-h-[680px] overflow-hidden flex flex-col md:flex-row text-gray-800 dark:text-[#e6edf3]"
+            className="bg-white dark:bg-[#161b22] border border-transparent dark:border-[#2a3038] rounded-2xl shadow-2xl w-[94vw] max-w-[1080px] h-[86vh] max-h-[820px] overflow-hidden flex flex-col md:flex-row text-gray-800 dark:text-[#e6edf3]"
           >
             {/* Sidebar navigation tabs (horizontal scroll on <768px, left sidebar on md+) */}
-            <div className="w-full md:w-[210px] bg-gray-50/90 dark:bg-[#0f1419] border-b md:border-b-0 md:border-r border-gray-100 dark:border-[#2a3038] p-2.5 md:p-3 flex flex-row md:flex-col gap-1 shrink-0 overflow-x-auto md:overflow-y-auto">
+            <div className="w-full md:w-56 bg-gray-50/90 dark:bg-[#0f1419] border-b md:border-b-0 md:border-r border-gray-100 dark:border-[#2a3038] p-2.5 md:p-3 flex flex-row md:flex-col gap-1 shrink-0 overflow-x-auto md:overflow-y-auto">
               <div className="hidden md:flex items-center gap-2.5 px-2 py-2 mb-2">
                 <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shadow-xs">
                   M
