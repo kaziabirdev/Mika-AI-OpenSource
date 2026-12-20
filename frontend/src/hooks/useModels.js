@@ -514,6 +514,16 @@ export function useModels({ setSystemInfo } = {}) {
     offlineRouterGuardModel: downloads.offlineRouterGuardModel,
     setOfflineRouterGuardModel: downloads.setOfflineRouterGuardModel,
 
+    // Universal Model Hub state & actions
+    modelHubFamilies: downloads.modelHubFamilies,
+    customHubModels: downloads.customHubModels,
+    hubModelsMap: downloads.hubModelsMap,
+    hubHardware: downloads.hubHardware,
+    downloadQueueSnapshot: downloads.downloadQueueSnapshot,
+    refreshLlmModels: downloads.refreshLlmModels,
+    handleStartHfDownload: downloads.handleStartHfDownload,
+    handleImportLocalModel: downloads.handleImportLocalModel,
+
     // Video state
     selectedVideoModel: video.selectedVideoModel,
     setSelectedVideoModel: video.setSelectedVideoModel,

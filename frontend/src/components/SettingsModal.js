@@ -93,8 +93,17 @@ export default function SettingsModal({
   hasHfToken = false,
   onSaveHfToken,
   handleDownloadLlm,
+  handlePauseLlmDownload,
   handleCancelLlmDownload,
   handleRetryLlmDownload,
+  handleDeleteLlmModel,
+  handleSelectLlmModel,
+  handleStartHfDownload,
+  handleImportLocalModel,
+  modelHubFamilies = [],
+  customHubModels = [],
+  hubHardware = null,
+  refreshLlmModels,
   onDeleteLocalModel,
   setIsLlmSelectorOpen,
   loadedLlmId,
@@ -837,8 +846,18 @@ export default function SettingsModal({
                       loadedLlmId={loadedLlmId}
                       setSettingsTab={setSettingsTab}
                       handleDownloadLlm={handleDownloadLlm}
+                      handlePauseLlmDownload={handlePauseLlmDownload}
                       handleCancelLlmDownload={handleCancelLlmDownload}
                       handleRetryLlmDownload={handleRetryLlmDownload}
+                      handleDeleteLlmModel={handleDeleteLlmModel}
+                      handleSelectLlmModel={handleSelectLlmModel}
+                      handleStartHfDownload={handleStartHfDownload}
+                      handleImportLocalModel={handleImportLocalModel}
+                      modelHubFamilies={modelHubFamilies}
+                      customHubModels={customHubModels}
+                      hubHardware={hubHardware}
+                      refreshLlmModels={refreshLlmModels}
+                      activeLlmId={activeLlmId}
                       onDeleteLocalModel={onDeleteLocalModel}
                       setIsLlmSelectorOpen={setIsLlmSelectorOpen}
                       selectedWallpaper={selectedWallpaper}

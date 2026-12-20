@@ -3,6 +3,8 @@ import time
 import json
 import threading
 import shutil
+from pathlib import Path
+from urllib.parse import quote
 import requests
 
 from flask import Blueprint, request, jsonify, Response, stream_with_context
@@ -19,6 +21,23 @@ from services.llm.download_manager import (
     get_part_path,
     get_existing_partial_bytes,
     format_bytes_human,
+)
+from services.llm.model_hub import (
+    compute_hardware_fit,
+    enqueue_background_file_download,
+    enqueue_paired_mmproj_download,
+    get_all_model_specs,
+    get_curated_families,
+    get_model_spec,
+    import_local_gguf,
+    inspect_hf_repo,
+    list_custom_models,
+    normalize_hf_repo,
+    parse_quantization_tag,
+    remove_custom_model,
+    resolve_mmproj_path,
+    slugify_model_id,
+    upsert_custom_model,
 )
 from services.vault import vault, get_secure_api_key, normalize_provider_id, is_valid_api_key
 from services.cloud_client import (
@@ -58,7 +77,7 @@ llm_bp = Blueprint('llm_bp', __name__)
 @llm_bp.route('/api/models/llm', methods=['GET'])
 @llm_bp.route('/api/models', methods=['GET'])
 def get_llm_models():
-    """Returns real download status, hardware compatibility, and local path for all registered LLMs."""
+    """Returns real download status, hardware fit, family catalog, and local path for all registered models."""
     hw = get_system_hardware_info()
     status_map = {}
     curr_id = get_current_loaded_model_id()
@@ -67,15 +86,21 @@ def get_llm_models():
         active_ids = list(active_llm_downloads.keys())
     if q_snap.get('active_id') and q_snap['active_id'] not in active_ids:
         active_ids.append(q_snap['active_id'])
-    models_dir = get_models_dir()
+    models_dir_path = Path(get_models_dir())
+    all_specs = get_all_model_specs()
 
-    for m_id, spec in LLM_SPECS.items():
+    for m_id, spec in all_specs.items():
         local_path = find_llm_model_path(m_id)
         is_dl = local_path is not None
-        file_size_gb = round(os.path.getsize(local_path) / (1024**3), 2) if is_dl else spec['size_gb']
+        file_size_gb = round(Path(local_path).stat().st_size / (1024**3), 2) if is_dl else float(spec.get('size_gb') or 0.0)
         compat = check_model_compatibility(spec, hw)
-        final_path = os.path.join(models_dir, spec['filename'])
-        legacy_part = os.path.join(models_dir, f"{m_id}.gguf.download")
+        category = spec.get('category') or ('vision' if spec.get('supports_vision') else 'chat')
+        mmproj_size_gb = float(spec.get('mmproj_size_gb') or 0.0)
+        hw_fit = compute_hardware_fit(file_size_gb, hw=hw, mmproj_size_gb=mmproj_size_gb, category=category)
+
+        filename = spec.get('filename') or f"{m_id}.gguf"
+        final_path = str(models_dir_path / filename)
+        legacy_part = str(models_dir_path / f"{m_id}.gguf.download")
         partial_bytes, _ = (0, '') if is_dl else get_existing_partial_bytes(final_path, legacy_part)
         has_partial = bool(not is_dl and partial_bytes > 0)
         q_state = (q_snap.get('states') or {}).get(m_id) or {}
@@ -83,8 +108,21 @@ def get_llm_models():
         is_downloading = bool(m_id == q_snap.get('active_id') or (m_id in active_ids and not is_queued))
         queue_position = int(q_state.get('queue_position') or ((q_snap['queue'].index(m_id) + 1) if is_queued else 0))
 
+        mmproj_resolved = resolve_mmproj_path(m_id)
+        mmproj_queue_id = f"{m_id}__mmproj"
+        mmproj_downloading = bool(mmproj_queue_id == q_snap.get('active_id') or mmproj_queue_id in (q_snap.get('queue') or []))
+        supports_vision = bool(spec.get('supports_vision') or category == 'vision' or mmproj_resolved or spec.get('mmproj_filename'))
+
         status_map[m_id] = {
+            "id": m_id,
             "name": spec.get('name', m_id),
+            "family_id": spec.get('family_id'),
+            "version_label": spec.get('version_label') or spec.get('quantization') or spec.get('parameters') or '',
+            "category": category,
+            "parameters": spec.get('parameters', ''),
+            "quantization": spec.get('quantization') or parse_quantization_tag(filename),
+            "context": spec.get('context', ''),
+            "description": spec.get('description', ''),
             "downloaded": is_dl,
             "is_loaded": bool(is_dl and curr_id == m_id),
             "is_downloading": is_downloading,
@@ -97,9 +135,18 @@ def get_llm_models():
             "download_total": q_state.get('total', ''),
             "role": spec.get('role', 'router' if spec.get('is_router_model') else 'chat'),
             "is_router_model": bool(spec.get('is_router_model', False)),
+            "is_custom": bool(spec.get('is_custom', False)),
+            "source": spec.get('source', 'curated'),
+            "repo_id": spec.get('repo_id'),
+            "supports_vision": supports_vision,
+            "mmproj_filename": spec.get('mmproj_filename'),
+            "mmproj_size_gb": mmproj_size_gb,
+            "mmproj_path": mmproj_resolved,
+            "mmproj_downloaded": bool(mmproj_resolved),
+            "mmproj_downloading": mmproj_downloading,
             "has_partial": has_partial,
             "partial_bytes": partial_bytes,
-            "filename": spec['filename'],
+            "filename": filename,
             "size_gb": file_size_gb,
             "min_ram": compat["min_ram_gb"],
             "min_ram_gb": compat["min_ram_gb"],
@@ -112,7 +159,8 @@ def get_llm_models():
             "incompatibility_reason": compat.get("incompatibility_reason", compat["lock_reason"]),
             "runs_on": compat["runs_on"],
             "speed_badge": compat.get("speed_badge"),
-            "estimated_ram_gb": compat.get("estimated_ram_gb"),
+            "estimated_ram_gb": hw_fit["estimated_ram_gb"],
+            "hardware_fit": hw_fit,
             "safe_ram_budget_gb": compat.get("safe_ram_budget_gb"),
             "os_headroom_gb": compat.get("os_headroom_gb"),
             "usable_ram_gb": compat.get("usable_ram_gb"),
@@ -120,21 +168,52 @@ def get_llm_models():
             "unsupported_reason": compat["unsupported_reason"],
             "path": local_path if is_dl else None
         }
+
+    # Build enriched model families for Universal Model Hub
+    families_payload = []
+    for fam in get_curated_families():
+        ver_ids = [vid for vid in (fam.get("versions") or []) if vid in status_map]
+        if not ver_ids:
+            continue
+        versions_list = [status_map[vid] for vid in ver_ids]
+        families_payload.append({
+            "id": fam["id"],
+            "name": fam["name"],
+            "provider": fam.get("provider", ""),
+            "category": fam.get("category", "chat"),
+            "supports_vision": bool(fam.get("supports_vision", False)),
+            "description": fam.get("description", ""),
+            "default_version": fam.get("default_version") if fam.get("default_version") in status_map else ver_ids[0],
+            "versions": versions_list,
+        })
+
+    custom_list = [
+        status_map[m_id]
+        for m_id in list_custom_models().keys()
+        if m_id in status_map
+    ]
+
+    usable_ram = hw.get("usable_ram_gb", hw.get("total_ram_gb", 16.0))
     return jsonify({
         "models": status_map,
+        "families": families_payload,
+        "custom_models": custom_list,
         "active_downloads": active_ids,
         "download_queue": q_snap,
         "current_loaded_model": curr_id,
-        "models_dir": get_models_dir(),
+        "models_dir": str(models_dir_path),
         "system_hardware": {
             "total_ram_gb": hw.get("total_ram_gb", 16.0),
-            "usable_ram_gb": hw.get("usable_ram_gb", hw.get("total_ram_gb", 16.0)),
-            "os_headroom_gb": round(dynamic_os_headroom_gb(hw.get("usable_ram_gb", hw.get("total_ram_gb", 16.0))), 1),
-            "safe_ram_budget_gb": dynamic_safe_ram_budget_gb(hw.get("usable_ram_gb", hw.get("total_ram_gb", 16.0))),
-            "safe_ram_gb": dynamic_safe_ram_budget_gb(hw.get("usable_ram_gb", hw.get("total_ram_gb", 16.0))),
-            "safe_available_ram_gb": dynamic_safe_ram_budget_gb(hw.get("usable_ram_gb", hw.get("total_ram_gb", 16.0))),
+            "available_ram_gb": hw.get("ram_available_gb", hw.get("available_ram_gb", 8.0)),
+            "ram_available_gb": hw.get("ram_available_gb", hw.get("available_ram_gb", 8.0)),
+            "usable_ram_gb": usable_ram,
+            "os_headroom_gb": round(dynamic_os_headroom_gb(usable_ram), 1),
+            "safe_ram_budget_gb": dynamic_safe_ram_budget_gb(usable_ram),
+            "safe_ram_gb": dynamic_safe_ram_budget_gb(usable_ram),
+            "safe_available_ram_gb": dynamic_safe_ram_budget_gb(usable_ram),
             "os_ram_buffer_gb": OS_RAM_BUFFER_GB,
             "has_gpu": hw.get("has_gpu", False),
+            "vram_gb": hw.get("vram_gb", hw.get("gpu_vram_gb", 0.0)),
             "gpu_vram_gb": hw.get("gpu_vram_gb", 0.0),
             "gpu_name": hw.get("gpu_name", "CPU Only"),
             "cpu_cores": hw.get("cpu_cores", 4)
@@ -179,7 +258,7 @@ def load_llm_endpoint():
             "provider": info.get('provider')
         }), 200
 
-    spec = LLM_SPECS.get(model_id)
+    spec = get_model_spec(model_id)
     if not spec:
         return jsonify({"error": f"Unknown model '{model_id}'", "status": "error"}), 404
 
@@ -299,13 +378,17 @@ def download_llm_stream():
     if not model_id:
         return jsonify({"error": "No model_id provided"}), 400
         
-    spec = LLM_SPECS.get(model_id)
-    if not spec or not spec.get('repo_id'):
+    spec = get_model_spec(model_id)
+    if not spec or (not spec.get('repo_id') and not spec.get('download_url')):
         return jsonify({"error": f"Model '{model_id}' does not have a Hugging Face repository configured."}), 400
+
+    allow_heavy = data.get('allow_heavy', True)
+    if isinstance(allow_heavy, str):
+        allow_heavy = allow_heavy.lower() in ('1', 'true', 'yes')
 
     hw = get_system_hardware_info()
     compat = check_model_compatibility(spec, hw)
-    if not compat["is_supported"]:
+    if not allow_heavy and not compat["is_supported"]:
         reason = compat["unsupported_reason"] or f"Requires {compat['min_ram_gb']} GB RAM"
         return jsonify({
             "error": f"Hardware Protection: {reason}. This model exceeds your system hardware capabilities and download is blocked.",
@@ -317,17 +400,17 @@ def download_llm_stream():
             "modelId": model_id
         }), 400
         
-    repo_id = spec['repo_id']
+    repo_id = spec.get('repo_id')
     filename = spec['filename']
-    nominal_size_gb = spec.get('size_gb', 9.0)
+    nominal_size_gb = float(spec.get('size_gb') or 9.0)
 
-    models_dir = get_models_dir()
-    os.makedirs(models_dir, exist_ok=True)
+    models_dir = str(Path(get_models_dir()))
+    Path(models_dir).mkdir(parents=True, exist_ok=True)
 
-    final_path = os.path.join(models_dir, filename)
+    final_path = str(Path(models_dir) / filename)
     part_path = get_part_path(final_path)
-    legacy_part = os.path.join(models_dir, f"{model_id}.gguf.download")
-    legacy_id_part = os.path.join(models_dir, f"{model_id}.gguf.part")
+    legacy_part = str(Path(models_dir) / f"{model_id}.gguf.download")
+    legacy_id_part = str(Path(models_dir) / f"{model_id}.gguf.part")
     resume_requested = data.get('resume', True)
     if isinstance(resume_requested, str):
         resume_requested = resume_requested.lower() in ('1', 'true', 'yes')
@@ -410,7 +493,7 @@ def download_llm_stream():
                         yield f"data: {json.dumps({'status': 'queued', 'queue_position': last_pos, 'percent': 0, 'speed': f'Queued (#{last_pos})', 'total': f'{nominal_size_gb:.1f} GB', 'partial_bytes': existing_bytes_preflight})}\n\n"
 
             token = state_svc.get_hf_token()
-            url = hf_hub_url(repo_id=repo_id, filename=filename)
+            url = spec.get('download_url') or hf_hub_url(repo_id=repo_id, filename=spec.get('repo_path') or filename)
             headers = {}
             if token:
                 headers['Authorization'] = f"Bearer {token}"
@@ -556,12 +639,21 @@ def download_llm_stream():
             os.replace(part_path, final_path)
             print(f"✅ GGUF Model successfully downloaded: {final_path}")
 
+            # Auto-enqueue paired mmproj download for Vision models
+            mmproj_queued = None
+            if spec.get('mmproj_filename') and (spec.get('mmproj_url') or spec.get('mmproj_repo_id')):
+                try:
+                    mmproj_queued = enqueue_paired_mmproj_download(model_id, spec)
+                except Exception as mm_err:
+                    print(f"⚠️ Paired mmproj enqueue notice for {model_id}: {mm_err}")
+
             tot_str = format_bytes_human(actual_bytes or total_bytes)
             payload = json.dumps({
                 "status": "completed",
                 "percent": 100,
                 "downloaded": tot_str,
                 "total": tot_str,
+                "mmproj_queued": bool(mmproj_queued),
                 "message": f"{filename} successfully downloaded and verified."
             })
             yield f"data: {payload}\n\n"
@@ -655,9 +747,10 @@ def pause_llm_download():
             info = active_llm_downloads.get(model_id)
             if info and 'pause_event' in info:
                 info['pause_event'].set()
-    spec = LLM_SPECS.get(model_id, {}) if model_id else {}
-    final_path = os.path.join(get_models_dir(), spec.get('filename', f"{model_id}.gguf")) if model_id else ''
-    legacy_part = os.path.join(get_models_dir(), f"{model_id}.gguf.download") if model_id else ''
+    spec = get_model_spec(model_id) or {} if model_id else {}
+    models_dir_p = Path(get_models_dir())
+    final_path = str(models_dir_p / spec.get('filename', f"{model_id}.gguf")) if model_id else ''
+    legacy_part = str(models_dir_p / f"{model_id}.gguf.download") if model_id else ''
     partial_bytes, _ = get_existing_partial_bytes(final_path, legacy_part) if model_id else (0, '')
     return jsonify({"status": "paused", "model_id": model_id, "partial_bytes": partial_bytes})
 
@@ -677,13 +770,15 @@ def cancel_llm_download():
             if info:
                 info['abort_event'].set()
 
-        models_dir = get_models_dir()
-        spec = LLM_SPECS.get(model_id, {})
+        models_dir_p = Path(get_models_dir())
+        spec = get_model_spec(model_id) or {}
         candidates = [
-            get_part_path(os.path.join(models_dir, spec['filename'])) if spec.get('filename') else '',
-            os.path.join(models_dir, f"{model_id}.gguf.download"),
-            os.path.join(models_dir, f"{model_id}.gguf.part"),
+            get_part_path(str(models_dir_p / spec['filename'])) if spec.get('filename') else '',
+            str(models_dir_p / f"{model_id}.gguf.download"),
+            str(models_dir_p / f"{model_id}.gguf.part"),
         ]
+        # Also cancel any paired mmproj download in the queue
+        download_queue_manager.cancel(f"{model_id}__mmproj")
         for p in candidates:
             if p and os.path.exists(p):
                 try:
@@ -702,36 +797,52 @@ def delete_llm_model():
     if not model_id:
         return jsonify({"error": "No modelId provided", "status": "error"}), 400
         
-    spec = LLM_SPECS.get(model_id, {'filename': f"{model_id}.gguf"})
+    spec = get_model_spec(model_id) or {'filename': f"{model_id}.gguf"}
     
     if get_current_loaded_model_id() == model_id:
         unload_current_llm(reason=f"deleting model {model_id}")
-        
-    models_dir = get_models_dir()
+
+    # Reference-mode local imports only unregister metadata unless delete_file=True
+    if spec.get('source') == 'local_import' and spec.get('import_mode') == 'reference' and not data.get('delete_file'):
+        remove_custom_model(model_id)
+        return jsonify({
+            "status": "success",
+            "deleted": True,
+            "deleted_files": [],
+            "model_id": model_id,
+            "message": f"Removed referenced local model '{spec.get('name', model_id)}' from Mika AI (original file preserved on disk)."
+        })
+
+    models_dir = Path(get_models_dir())
+    backend_root = Path(BACKEND_DIR)
+    fn = spec.get('filename', f'{model_id}.gguf')
     candidates = [
-        os.path.join(models_dir, spec.get('filename', f'{model_id}.gguf')),
-        os.path.join(models_dir, spec.get('filename', '').lower()),
-        os.path.join(models_dir, f"{model_id}.gguf"),
-        os.path.join(models_dir, f"{model_id}.gguf.download"),
-        os.path.join(BACKEND_DIR, spec.get('filename', f'{model_id}.gguf')),
-        os.path.join(BACKEND_DIR, f"{model_id}.gguf")
+        models_dir / fn,
+        models_dir / fn.lower(),
+        models_dir / f"{model_id}.gguf",
+        models_dir / f"{model_id}.gguf.download",
+        Path(get_part_path(str(models_dir / fn))),
+        backend_root / fn,
+        backend_root / f"{model_id}.gguf",
     ]
-    
     found_path = find_llm_model_path(model_id)
-    if found_path and found_path not in candidates:
-        candidates.append(found_path)
-        
+    if found_path:
+        fp = Path(found_path)
+        if fp not in candidates:
+            candidates.append(fp)
+
     deleted_files = []
     for p in candidates:
-        if p and os.path.exists(p):
+        if p and p.is_file():
             try:
-                os.remove(p)
-                deleted_files.append(p)
+                p.unlink()
+                deleted_files.append(str(p))
                 print(f"🗑️ Physically deleted local LLM file: {p}")
             except Exception as e:
                 print(f"⚠️ Failed to delete {p}: {e}")
-                
-    success = len(deleted_files) > 0
+
+    removed_custom = remove_custom_model(model_id)
+    success = len(deleted_files) > 0 or removed_custom
     return jsonify({
         "status": "success",
         "deleted": success,
@@ -880,6 +991,169 @@ def sync_cloud_models():
         'source': sync_res['source'],
         'error': sync_res['error']
     })
+
+@llm_bp.route('/api/llm/hf/inspect', methods=['GET'])
+def inspect_huggingface_repo_endpoint():
+    """Live Hugging Face GGUF repository inspector (`GET /api/llm/hf/inspect?repo=...`)."""
+    repo_raw = (request.args.get('repo') or request.args.get('url') or '').strip()
+    if not repo_raw:
+        return jsonify({"error": "Query parameter 'repo' (org/repo or HF URL) is required."}), 400
+    try:
+        hw = get_system_hardware_info()
+        info = inspect_hf_repo(repo_raw, hw=hw)
+        return jsonify(info), 200
+    except ValueError as ve:
+        return jsonify({"error": str(ve)}), 400
+    except FileNotFoundError as fnf:
+        return jsonify({"error": str(fnf)}), 404
+    except PermissionError as pe:
+        return jsonify({"error": str(pe), "requires_hf_token": True}), 403
+    except requests.exceptions.RequestException as re_err:
+        return jsonify({"error": f"Failed to reach Hugging Face API: {re_err}"}), 502
+    except Exception as exc:
+        return jsonify({"error": f"Repository inspection failed: {exc}"}), 500
+
+
+@llm_bp.route('/api/llm/hf/download', methods=['POST'])
+def download_huggingface_custom_endpoint():
+    """Enqueue a custom Hugging Face `.gguf` (and optional paired `mmproj*.gguf`) into the crash-safe sequential queue."""
+    data = request.get_json(force=True, silent=True) or {}
+    repo_raw = (data.get('repo') or data.get('repo_id') or '').strip()
+    filename = (data.get('filename') or '').strip()
+    repo_path = (data.get('path') or filename).strip()
+    if not repo_raw or not filename:
+        return jsonify({"error": "Both 'repo' and 'filename' are required."}), 400
+
+    try:
+        repo = normalize_hf_repo(repo_raw)
+    except ValueError as ve:
+        return jsonify({"error": str(ve)}), 400
+
+    base_filename = Path(filename).name
+    if not base_filename.lower().endswith('.gguf'):
+        return jsonify({"error": "Selected file must be a .gguf model file."}), 400
+
+    size_bytes = int(data.get('size_bytes') or 0)
+    size_gb = round(size_bytes / (1024 ** 3), 2) if size_bytes > 0 else float(data.get('size_gb') or 4.0)
+    encoded_path = "/".join(quote(seg, safe="") for seg in repo_path.split("/"))
+    download_url = (data.get('download_url') or f"https://huggingface.co/{repo}/resolve/main/{encoded_path}").strip()
+
+    include_mmproj = bool(data.get('include_mmproj', True))
+    mmproj_filename = (data.get('mmproj_filename') or '').strip() or None
+    mmproj_path_in_repo = (data.get('mmproj_path') or mmproj_filename or '').strip() or None
+    mmproj_url = (data.get('mmproj_url') or '').strip() or None
+    mmproj_size_bytes = int(data.get('mmproj_size_bytes') or 0)
+    mmproj_size_gb = round(mmproj_size_bytes / (1024 ** 3), 2) if mmproj_size_bytes > 0 else float(data.get('mmproj_size_gb') or 0.0)
+    if include_mmproj and mmproj_filename and not mmproj_url:
+        enc_mm = "/".join(quote(seg, safe="") for seg in str(mmproj_path_in_repo).split("/"))
+        mmproj_url = f"https://huggingface.co/{repo}/resolve/main/{enc_mm}"
+
+    quant = (data.get('quantization') or parse_quantization_tag(base_filename)).strip()
+    supports_vision = bool(
+        (include_mmproj and mmproj_filename)
+        or data.get('supports_vision')
+        or str(data.get('category') or '').lower() == 'vision'
+    )
+    category = str(data.get('category') or ('vision' if supports_vision else 'custom')).strip().lower()
+    if category not in ('vision', 'voice', 'reasoning', 'chat', 'custom'):
+        category = 'custom'
+
+    display_name = (data.get('name') or f"{repo.split('/')[-1]} ({quant})").strip()
+    model_id = (data.get('model_id') or f"hf-{slugify_model_id(Path(base_filename).stem)}").strip()
+
+    saved_spec = upsert_custom_model(
+        model_id,
+        {
+            "name": display_name,
+            "repo_id": repo,
+            "filename": base_filename,
+            "repo_path": repo_path,
+            "download_url": download_url,
+            "size_bytes": size_bytes,
+            "size_gb": size_gb,
+            "quantization": quant,
+            "parameters": quant,
+            "category": category,
+            "supports_vision": supports_vision,
+            "mmproj_repo_id": repo if (include_mmproj and mmproj_filename) else None,
+            "mmproj_filename": mmproj_filename if include_mmproj else None,
+            "mmproj_repo_path": mmproj_path_in_repo if include_mmproj else None,
+            "mmproj_url": mmproj_url if include_mmproj else None,
+            "mmproj_size_bytes": mmproj_size_bytes if include_mmproj else 0,
+            "mmproj_size_gb": mmproj_size_gb if include_mmproj else 0.0,
+            "source": "huggingface",
+            "is_custom": True,
+            "is_cloud": False,
+            "min_ram": max(4, int(round(size_gb * 1.5))),
+            "min_ram_gb": max(4, int(round(size_gb * 1.5))),
+            "requires_gpu": False,
+            "min_vram_gb": 0,
+            "description": f"Downloaded from Hugging Face ({repo}).",
+        },
+    )
+
+    models_dir = Path(get_models_dir())
+    dest_path = models_dir / base_filename
+    nominal_bytes = size_bytes if size_bytes > 0 else int(size_gb * (1024 ** 3))
+
+    try:
+        main_job = enqueue_background_file_download(
+            queue_id=model_id,
+            url=download_url,
+            final_path=dest_path,
+            nominal_bytes=nominal_bytes,
+        )
+        mmproj_job = None
+        if include_mmproj and mmproj_filename and mmproj_url:
+            mmproj_job = enqueue_paired_mmproj_download(model_id, saved_spec)
+    except OSError as disk_err:
+        return jsonify({"error": str(disk_err), "status": "disk_space_error"}), 400
+    except Exception as exc:
+        return jsonify({"error": f"Failed to enqueue download: {exc}"}), 500
+
+    return jsonify({
+        "status": main_job["status"],
+        "model_id": model_id,
+        "model": saved_spec,
+        "queue_position": main_job["queue_position"],
+        "mmproj_job": mmproj_job,
+        "message": f"Enqueued {base_filename}" + (f" + {mmproj_filename}" if mmproj_job else "") + ".",
+    }), 200
+
+
+@llm_bp.route('/api/llm/import-local', methods=['POST'])
+def import_local_gguf_endpoint():
+    """Register an existing local `.gguf` file (and optional `mmproj`) into Mika AI's model registry."""
+    data = request.get_json(force=True, silent=True) or {}
+    file_path = data.get('path') or data.get('file_path') or ''
+    name = data.get('name') or ''
+    category = (data.get('category') or 'custom').strip().lower()
+    mmproj_path = data.get('mmproj_path') or ''
+    mode = (data.get('mode') or 'reference').strip().lower()
+
+    try:
+        entry = import_local_gguf(
+            file_path=file_path,
+            name=name,
+            category=category,
+            mmproj_path=mmproj_path,
+            mode=mode,
+        )
+        return jsonify({
+            "status": "success",
+            "model_id": entry["id"],
+            "model": entry,
+            "message": f"Imported '{entry['name']}' into Mika AI.",
+        }), 200
+    except ValueError as ve:
+        return jsonify({"error": str(ve)}), 400
+    except FileNotFoundError as fnf:
+        return jsonify({"error": str(fnf)}), 404
+    except OSError as oe:
+        return jsonify({"error": str(oe)}), 400
+    except Exception as exc:
+        return jsonify({"error": f"Local model import failed: {exc}"}), 500
+
 
 @llm_bp.route('/api/llm/generate', methods=['POST'])
 def llm_generate_forward():

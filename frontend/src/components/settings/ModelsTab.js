@@ -1,5 +1,6 @@
 import React from 'react';
 import ModelSelectDropdown from '../ModelSelectDropdown';
+import UniversalModelHub from '../UniversalModelHub';
 
 export const INSTRUCTION_PRESETS = [
   {
@@ -45,23 +46,24 @@ export default function ModelsTab({
   hasHfToken = false,
   onSaveHfToken,
   loadedLlmId,
+  activeLlmId,
   setSettingsTab,
   handleDownloadLlm,
+  handlePauseLlmDownload,
   handleCancelLlmDownload,
   handleRetryLlmDownload,
+  handleDeleteLlmModel,
+  handleSelectLlmModel,
+  handleStartHfDownload,
+  handleImportLocalModel,
+  modelHubFamilies = [],
+  customHubModels = [],
+  hubHardware = null,
+  refreshLlmModels,
   onDeleteLocalModel,
   setIsLlmSelectorOpen,
-  selectedWallpaper,
   autoLoadStartup,
-  handleAutoLoadToggle,
-  temperature,
-  handleTemperatureChange,
-  customInstructions = '',
-  handleInstructionsChange,
-  handleInstructionsBlur,
-  applyPreset,
-  instructionPresets = INSTRUCTION_PRESETS,
-  internetEnabled = null
+  handleAutoLoadToggle
 }) {
   return (
     <div className="space-y-6">
@@ -128,6 +130,41 @@ export default function ModelsTab({
             <span className={`pointer-events-none inline-block h-3 w-3 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${autoLoadStartup ? 'translate-x-3' : 'translate-x-0'}`} />
           </button>
         </div>
+      </div>
+
+      {/* Universal Local Model Hub */}
+      <div className="pt-4 border-t border-gray-200 dark:border-[#2a3038] space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-xs font-bold text-gray-600 dark:text-[#8b949e] uppercase tracking-wider">
+              Universal Local Model Hub
+            </h3>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+              Download Vision (`@desktop`), Whisper STT, Reasoning & Chat models, fetch any Hugging Face GGUF repo, or import local files.
+            </p>
+          </div>
+        </div>
+        <UniversalModelHub
+          variant="embedded"
+          families={modelHubFamilies}
+          customModels={customHubModels}
+          hubHardware={hubHardware}
+          hardwareProfile={hardwareProfile}
+          llmDownloadStates={llmDownloadStates}
+          activeLlmId={activeLlmId || defaultModel}
+          loadedLlmId={loadedLlmId}
+          hasHfToken={hasHfToken}
+          onRefreshModels={refreshLlmModels}
+          handleDownloadLlm={handleDownloadLlm}
+          handlePauseLlmDownload={handlePauseLlmDownload}
+          handleCancelLlmDownload={handleCancelLlmDownload}
+          handleRetryLlmDownload={handleRetryLlmDownload}
+          handleDeleteLlmModel={handleDeleteLlmModel}
+          handleSelectLlmModel={handleSelectLlmModel}
+          handleStartHfDownload={handleStartHfDownload}
+          handleImportLocalModel={handleImportLocalModel}
+          setDeleteTargetModel={onDeleteLocalModel}
+        />
       </div>
     </div>
   );

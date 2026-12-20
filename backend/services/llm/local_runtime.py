@@ -6,6 +6,7 @@ import os
 import sys
 import gc
 import threading
+from pathlib import Path
 
 import psutil
 from llama_cpp import Llama
@@ -18,6 +19,7 @@ from config import (
 from services.hardware_service import get_system_hardware_info
 from services.llm import _facade
 from services.llm.storage_settings import get_models_dir
+from services.llm.model_hub import get_model_spec, resolve_mmproj_path
 
 # =====================================================================
 # MULTI-MODEL LLM ENGINE & DYNAMIC RAM MANAGER
@@ -56,15 +58,27 @@ def get_current_loaded_model_id():
 
 def find_llm_model_path(model_id):
     """
-    Locates the physical .gguf file for a given modelId.
-    Checks LLM_MODELS_DIR, backend root, and custom models directory.
-    Checks exact filename, case-insensitive match, and model_id variants.
-    Requires file size > 50MB to avoid partial/corrupt files.
+    Locates the physical .gguf (or Whisper .bin) file for a given modelId.
+    Checks persisted custom/imported local_path first, then LLM_MODELS_DIR,
+    backend root, and custom models directory using pathlib.Path.
     """
     if not model_id:
         return None
-        
-    spec = LLM_SPECS.get(model_id, {})
+
+    spec = get_model_spec(model_id) or LLM_SPECS.get(model_id, {})
+    is_voice = spec.get('category') == 'voice' or str(spec.get('filename') or '').lower().endswith('.bin')
+    min_size_bytes = 20 * 1024 * 1024 if is_voice else 50 * 1024 * 1024
+
+    # 1. Direct local_path (e.g. reference-mode local .gguf import)
+    direct_local = spec.get('local_path')
+    if direct_local:
+        p = Path(str(direct_local))
+        try:
+            if p.is_file() and p.stat().st_size > min_size_bytes:
+                return str(p)
+        except OSError:
+            pass
+
     filenames_to_check = []
     if spec.get('filename'):
         filenames_to_check.append(spec['filename'])
@@ -74,40 +88,39 @@ def find_llm_model_path(model_id):
         f"{model_id}-q4_k_m.gguf",
         f"{model_id}-Q4_K_M.gguf"
     ])
-    
+
+    backend_root = Path(BACKEND_DIR)
     search_dirs = [
-        get_models_dir(),
-        LLM_MODELS_DIR,
-        BACKEND_DIR,
-        os.path.join(BACKEND_DIR, "models"),
-        os.path.join(BACKEND_DIR, "models", "custom"),
-        os.path.join(BACKEND_DIR, "dist", "MikaAI")
+        Path(get_models_dir()),
+        Path(LLM_MODELS_DIR),
+        backend_root,
+        backend_root / "models",
+        backend_root / "models" / "custom",
+        backend_root / "dist" / "MikaAI",
     ]
-    
+
     for s_dir in search_dirs:
-        if not os.path.exists(s_dir):
+        if not s_dir.is_dir():
             continue
         try:
-            dir_files = os.listdir(s_dir)
-            dir_files_lower = {f.lower(): f for f in dir_files}
+            dir_entries = list(s_dir.iterdir())
+            dir_files_lower = {p.name.lower(): p for p in dir_entries if p.is_file()}
             for candidate in filenames_to_check:
                 if candidate.lower().endswith(('.part', '.download')):
                     continue
-                c_path = os.path.join(s_dir, candidate)
-                if os.path.exists(c_path) and os.path.getsize(c_path) > 50 * 1024 * 1024:
-                    return c_path
-                # Check case-insensitively
+                c_path = s_dir / candidate
+                if c_path.is_file() and c_path.stat().st_size > min_size_bytes:
+                    return str(c_path)
                 c_lower = candidate.lower()
                 if c_lower in dir_files_lower:
-                    real_filename = dir_files_lower[c_lower]
-                    if real_filename.lower().endswith(('.part', '.download')):
+                    real_path = dir_files_lower[c_lower]
+                    if real_path.name.lower().endswith(('.part', '.download')):
                         continue
-                    real_path = os.path.join(s_dir, real_filename)
-                    if os.path.exists(real_path) and os.path.getsize(real_path) > 50 * 1024 * 1024:
-                        return real_path
+                    if real_path.is_file() and real_path.stat().st_size > min_size_bytes:
+                        return str(real_path)
         except Exception as e:
             print(f"Notice searching {s_dir} for {model_id}: {e}")
-            
+
     return None
 
 def is_llm_downloaded(model_id):
@@ -330,6 +343,28 @@ def get_or_load_llm(requested_model_id=None):
                 "n_gpu_layers": n_gpu,
                 "verbose": False
             }
+
+            # Auto-attach paired mmproj multimodal chat handler for Vision models
+            mmproj_path = resolve_mmproj_path(target_id)
+            if mmproj_path and Path(mmproj_path).is_file():
+                try:
+                    from llama_cpp import llama_chat_format as _lcf
+                    id_low = f"{target_id} {Path(target_path).name}".lower()
+                    handler = None
+                    if "qwen" in id_low and hasattr(_lcf, "Qwen25VLChatHandler"):
+                        handler = _lcf.Qwen25VLChatHandler(clip_model_path=mmproj_path, verbose=False)
+                    elif "minicpm" in id_low and hasattr(_lcf, "MiniCPMv26ChatHandler"):
+                        handler = _lcf.MiniCPMv26ChatHandler(clip_model_path=mmproj_path, verbose=False)
+                    elif hasattr(_lcf, "MTMDChatHandler"):
+                        handler = _lcf.MTMDChatHandler(clip_model_path=mmproj_path, verbose=False, use_gpu=has_gpu)
+                    elif hasattr(_lcf, "Llava15ChatHandler"):
+                        handler = _lcf.Llava15ChatHandler(clip_model_path=mmproj_path, verbose=False)
+                    if handler is not None:
+                        llama_kwargs["chat_handler"] = handler
+                        llama_kwargs["n_ctx"] = max(llama_kwargs["n_ctx"], 8192)
+                        print(f"👁️ Attached paired Vision mmproj handler ({type(handler).__name__}): {mmproj_path}")
+                except Exception as mm_err:
+                    print(f"⚠️ Could not attach mmproj handler ({mmproj_path}): {mm_err} — loading text weights.")
 
             try:
                 new_llm = Llama(**llama_kwargs)

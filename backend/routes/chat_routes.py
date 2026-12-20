@@ -424,10 +424,11 @@ def chat():
                         return
 
                     # Check Vision/multimodal capability before attempting screen observation/control
+                    from services.llm.model_hub import model_supports_vision
                     sel_lower = str(selected_model or '').lower()
-                    is_vision_model = any(
+                    is_vision_model = model_supports_vision(selected_model) or any(
                         tok in sel_lower
-                        for tok in ('gemini', 'gpt-4', 'gpt-5', 'claude', 'vision', 'llava', 'qwen-vl', 'qwen2-vl', 'qwen2.5-vl', 'vl', 'pixtral', 'multimodal')
+                        for tok in ('gemini', 'gpt-4', 'gpt-5', 'claude', 'vision', 'llava', 'qwen-vl', 'qwen2-vl', 'qwen2.5-vl', 'vl', 'pixtral', 'multimodal', 'minicpm-v', 'gemma-3')
                     )
                     if not is_vision_model:
                         yield (
