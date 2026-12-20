@@ -20,9 +20,11 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -114,8 +116,61 @@ def _find_chromium_app_browser() -> Optional[str]:
     return None
 
 
-def _launch_desktop_window(url: str) -> None:
-    """Open Mika AI in a native pywebview window, with `--app=` browser fallback."""
+def _resolve_browser_profile_dir(app_data_dir: Path) -> tuple[Path, bool]:
+    """Return `(profile_dir, is_temp)` for isolated Chromium `--app=` mode.
+
+    Prefers `<app_data_dir>/browser_profile` so frontend localStorage (accent
+    themes, mascots, preferences) persists cleanly across restarts. If that
+    profile is currently locked by another Mika AI instance, falls back to a
+    temporary profile directory cleaned up on exit.
+    """
+    persistent_dir = app_data_dir / "browser_profile"
+    try:
+        persistent_dir.mkdir(parents=True, exist_ok=True)
+        lock_markers = (
+            persistent_dir / "SingletonLock",
+            persistent_dir / "SingletonSocket",
+            persistent_dir / "lockfile",
+        )
+        is_locked = any(m.exists() or m.is_symlink() for m in lock_markers)
+        if not is_locked:
+            return persistent_dir, False
+    except OSError:
+        pass
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix="mika_browser_"))
+    return tmp_dir, True
+
+
+def _wait_until_terminated(url: str) -> None:
+    """Keep Flask alive until Ctrl+C or SIGTERM if a browser handed off early."""
+    stop_ev = threading.Event()
+
+    def _on_signal(_signum, _frame):
+        stop_ev.set()
+
+    prev_term = None
+    try:
+        prev_term = signal.signal(signal.SIGTERM, _on_signal)
+    except Exception:
+        pass
+
+    print(f"Mika AI running at {url}. Press Ctrl+C to quit.")
+    try:
+        while not stop_ev.is_set():
+            stop_ev.wait(timeout=1.0)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if prev_term is not None:
+            try:
+                signal.signal(signal.SIGTERM, prev_term)
+            except Exception:
+                pass
+
+
+def _launch_desktop_window(url: str, app_data_dir: Path) -> None:
+    """Open Mika AI in a native pywebview window, with isolated `--app=` browser fallback."""
     try:
         import webview  # type: ignore
 
@@ -134,11 +189,16 @@ def _launch_desktop_window(url: str) -> None:
 
     browser_exe = _find_chromium_app_browser()
     if browser_exe:
+        profile_dir, is_temp_profile = _resolve_browser_profile_dir(app_data_dir)
         cmd = [
             browser_exe,
+            f"--user-data-dir={profile_dir}",
             f"--app={url}",
             "--window-size=1280,840",
             "--no-first-run",
+            "--no-default-browser-check",
+            "--new-window",
+            "--class=MikaAI",
         ]
         popen_kw = {
             "stdin": subprocess.DEVNULL,
@@ -147,20 +207,30 @@ def _launch_desktop_window(url: str) -> None:
         }
         if sys.platform == "win32":
             popen_kw["creationflags"] = CREATE_NO_WINDOW
+
+        started_at = time.monotonic()
         proc = subprocess.Popen(cmd, **popen_kw)
         try:
             proc.wait()
+            elapsed = time.monotonic() - started_at
+            if elapsed < 2.0:
+                print(
+                    f"Notice: Browser launcher returned after {elapsed:.2f}s (likely handed off to an existing window). "
+                    "Keeping Mika AI backend alive until Ctrl+C / SIGTERM."
+                )
+                _wait_until_terminated(url)
         except KeyboardInterrupt:
-            proc.terminate()
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+        finally:
+            if is_temp_profile:
+                shutil.rmtree(profile_dir, ignore_errors=True)
         return
 
     webbrowser.open(url)
-    print(f"Mika AI running at {url}. Press Ctrl+C to quit.")
-    try:
-        while True:
-            time.sleep(1.0)
-    except KeyboardInterrupt:
-        pass
+    _wait_until_terminated(url)
 
 
 def _cleanup_subprocesses() -> None:
@@ -212,7 +282,7 @@ def main() -> int:
             print(f"  models_dir:    {get_models_root_dir(ensure=False)}")
             return 0
 
-        _launch_desktop_window(url)
+        _launch_desktop_window(url, app_data_dir)
         return 0
     finally:
         _cleanup_subprocesses()
