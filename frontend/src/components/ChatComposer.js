@@ -98,6 +98,8 @@ export default function ChatComposer({
   lastFrameImage,
   setLastFrameImage,
   mediaAttachments = [],
+  attachmentLimitNotice = '',
+  setAttachmentLimitNotice = null,
   removeMediaAttachment = null,
   clearMediaAttachments = null,
   hubModelsMap = {},
@@ -1142,6 +1144,9 @@ export default function ChatComposer({
             setLastFrameImage={setLastFrameImage}
             mediaAttachments={mediaAttachments}
             onRemoveMediaAttachment={removeMediaAttachment}
+            attachmentLimitNotice={attachmentLimitNotice}
+            onDismissLimitNotice={() => setAttachmentLimitNotice && setAttachmentLimitNotice('')}
+            isLocalVisionModel={Boolean(activeSupportsVision && !(activeLlmModel?.isCloud || activeLlmModel?.is_cloud))}
             isLoading={isLoading}
             onClearMode={handleClearMode}
             isMultiLine={true}

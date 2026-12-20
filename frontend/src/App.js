@@ -1064,6 +1064,8 @@ function App() {
               lastFrameImage={chat.lastFrameImage}
               setLastFrameImage={chat.setLastFrameImage}
               mediaAttachments={chat.mediaAttachments}
+              attachmentLimitNotice={chat.attachmentLimitNotice}
+              setAttachmentLimitNotice={chat.setAttachmentLimitNotice}
               removeMediaAttachment={chat.removeMediaAttachment}
               clearMediaAttachments={chat.clearMediaAttachments}
               hubModelsMap={models.hubModelsMap}

@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Image, Video, Music, FileText, Globe, X, Sparkles, Bot, Play, Film } from 'lucide-react';
+import { Image, Video, Music, FileText, Globe, X, Sparkles, Bot, Play, Film, AlertTriangle, Info } from 'lucide-react';
+import { MAX_ATTACHMENTS } from '../../utils/mediaAttachments';
 
 export default function AttachmentPreview({
   mode,
@@ -16,6 +18,9 @@ export default function AttachmentPreview({
   setLastFrameImage,
   mediaAttachments = [],
   onRemoveMediaAttachment = null,
+  attachmentLimitNotice = '',
+  onDismissLimitNotice = null,
+  isLocalVisionModel = false,
   isLoading = false,
   onClearMode,
   isMultiLine = false,
@@ -23,84 +28,150 @@ export default function AttachmentPreview({
   onClearSkill
 }) {
   const [lightboxImage, setLightboxImage] = useState(null);
+  const [lightboxVideo, setLightboxVideo] = useState(null);
+
+  useEffect(() => {
+    if (!lightboxImage && !lightboxVideo) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setLightboxImage(null);
+        setLightboxVideo(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxImage, lightboxVideo]);
 
   const showsModeBadge = mode === 'file' || mode === 'research' || mode === 'browser_agent';
   const hasRichMedia = Array.isArray(mediaAttachments) && mediaAttachments.length > 0;
+  const showLocalSlowHint = Boolean(isLocalVisionModel && mediaAttachments.length > 6);
 
-  if (!showsModeBadge && !uploadedImage && !firstFrameImage && !lastFrameImage && !activeSkill && !hasRichMedia) {
+  if (!showsModeBadge && !uploadedImage && !firstFrameImage && !lastFrameImage && !activeSkill && !hasRichMedia && !attachmentLimitNotice) {
     return null;
   }
 
   const content = (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1.5">
+      {/* Inline Attachment Limit Notice (e.g., Maximum 20 attachments per message) */}
+      {attachmentLimitNotice && (
+        <div className="mx-3.5 mt-2.5 px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-[#231b11] border border-amber-300 dark:border-amber-700/80 text-[11px] font-medium text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 min-w-0">
+            <AlertTriangle size={12} className="text-amber-600 dark:text-amber-400 shrink-0" />
+            <span className="truncate">{attachmentLimitNotice}</span>
+          </span>
+          {onDismissLimitNotice && (
+            <button
+              type="button"
+              onClick={onDismissLimitNotice}
+              className="p-0.5 rounded hover:bg-amber-200/60 dark:hover:bg-amber-800/40 cursor-pointer shrink-0"
+              title="Dismiss"
+            >
+              <X size={11} />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Gemini-style 68x68px Rounded-Square Rich Media Thumbnail Strip */}
       {hasRichMedia && (
-        <div className="px-3.5 pt-3 pb-0.5 flex items-center gap-2.5 overflow-x-auto select-none">
-          {mediaAttachments.map((item) => {
-            const isVid = item.type === 'video';
-            const thumbSrc = isVid ? item.thumbnailDataUrl : (item.previewUrl || item.dataUrl);
-            return (
-              <div
-                key={item.id}
-                className="relative group shrink-0 w-[68px] h-[68px] rounded-xl overflow-hidden border border-slate-200 dark:border-[#343d4b] bg-slate-100 dark:bg-[#1a1f27] shadow-xs"
-              >
-                {isVid ? (
-                  <div
-                    className="w-full h-full relative flex items-center justify-center bg-slate-900"
-                    title={`${item.name}${item.durationLabel ? ` (${item.durationLabel})` : ''} · ${item.keyframes?.length || 0} keyframes ready`}
-                  >
-                    {thumbSrc ? (
+        <div className="px-3.5 pt-3 pb-0.5 flex flex-col gap-1.5 select-none">
+          <div className="flex items-center gap-2.5 overflow-x-auto pb-1 scroll-smooth">
+            {mediaAttachments.map((item) => {
+              const isVid = item.type === 'video';
+              const thumbSrc = isVid ? item.thumbnailDataUrl : (item.previewUrl || item.dataUrl);
+              const playableUrl = isVid ? (item.previewUrl || '') : '';
+              return (
+                <div
+                  key={item.id}
+                  className="relative group shrink-0 w-[68px] h-[68px] rounded-xl overflow-hidden border border-slate-200 dark:border-[#343d4b] bg-slate-100 dark:bg-[#1a1f27] shadow-xs"
+                >
+                  {isVid ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (playableUrl) {
+                          setLightboxVideo({
+                            url: playableUrl,
+                            name: item.name || 'Attached video',
+                            duration: item.durationLabel || ''
+                          });
+                        }
+                      }}
+                      className="w-full h-full relative flex items-center justify-center bg-slate-900 cursor-pointer focus:outline-none"
+                      title={`Play ${item.name || 'video'}${item.durationLabel ? ` (${item.durationLabel})` : ''}`}
+                    >
+                      {thumbSrc ? (
+                        <img
+                          src={thumbSrc}
+                          alt={item.name || 'Attached video'}
+                          className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
+                        />
+                      ) : (
+                        <Film size={22} className="text-slate-400" />
+                      )}
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <span className="w-6 h-6 rounded-full bg-black/70 group-hover:bg-emerald-600/90 text-white flex items-center justify-center shadow-sm transition-colors">
+                          <Play size={11} className="ml-0.5 fill-current" />
+                        </span>
+                      </div>
+                      {item.durationLabel && (
+                        <span className="absolute bottom-1 right-1 px-1 py-0.2 rounded text-[9px] font-semibold bg-black/75 text-white leading-tight">
+                          {item.durationLabel}
+                        </span>
+                      )}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxImage({ src: item.dataUrl || item.previewUrl, name: item.name })}
+                      className="w-full h-full block cursor-zoom-in focus:outline-none"
+                      title={`Preview ${item.name || 'image'}`}
+                    >
                       <img
                         src={thumbSrc}
-                        alt={item.name || 'Attached video'}
-                        className="w-full h-full object-cover opacity-90"
+                        alt={item.name || 'Attached image'}
+                        className="w-full h-full object-cover transition-transform duration-150 group-hover:scale-105"
                       />
-                    ) : (
-                      <Film size={22} className="text-slate-400" />
-                    )}
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                      <span className="w-6 h-6 rounded-full bg-black/65 text-white flex items-center justify-center shadow-sm">
-                        <Play size={11} className="ml-0.5 fill-current" />
-                      </span>
-                    </div>
-                    {item.durationLabel && (
-                      <span className="absolute bottom-1 right-1 px-1 py-0.2 rounded text-[9px] font-semibold bg-black/75 text-white leading-tight">
-                        {item.durationLabel}
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setLightboxImage({ src: item.dataUrl || item.previewUrl, name: item.name })}
-                    className="w-full h-full block cursor-zoom-in focus:outline-none"
-                    title={`Preview ${item.name || 'image'}`}
-                  >
-                    <img
-                      src={thumbSrc}
-                      alt={item.name || 'Attached image'}
-                      className="w-full h-full object-cover transition-transform duration-150 group-hover:scale-105"
-                    />
-                  </button>
-                )}
+                    </button>
+                  )}
 
-                {!isLoading && onRemoveMediaAttachment && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRemoveMediaAttachment(item.id);
-                    }}
-                    aria-label={`Remove ${item.name || 'attachment'}`}
-                    title="Remove attachment"
-                    className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 hover:bg-rose-600 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shadow-xs"
-                  >
-                    <X size={11} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
+                  {!isLoading && onRemoveMediaAttachment && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRemoveMediaAttachment(item.id);
+                      }}
+                      aria-label={`Remove ${item.name || 'attachment'}`}
+                      title="Remove attachment"
+                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 hover:bg-rose-600 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shadow-xs"
+                    >
+                      <X size={11} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Counter badge (2+ items) & Local Vision performance hint (6+ items) */}
+          {(mediaAttachments.length >= 2 || showLocalSlowHint) && (
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              {mediaAttachments.length >= 2 ? (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-[#1c2330] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#2e3640]">
+                  {mediaAttachments.length} / {MAX_ATTACHMENTS}
+                </span>
+              ) : (
+                <span />
+              )}
+              {showLocalSlowHint && (
+                <span className="inline-flex items-center gap-1 text-[10.5px] text-slate-500 dark:text-slate-400">
+                  <Info size={11} className="shrink-0 text-amber-500" />
+                  <span>Tip: Local models may run slower with 6+ visual items</span>
+                </span>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -256,21 +327,21 @@ export default function AttachmentPreview({
         </div>
       )}
 
-      {/* Full-Size Image Lightbox */}
-      {lightboxImage && (
+      {/* Full-Size Image Lightbox Portal */}
+      {lightboxImage && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[10000] bg-black/85 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[9999] bg-black/85 flex items-center justify-center p-4"
           onClick={() => setLightboxImage(null)}
         >
           <div
-            className="relative max-w-[90vw] max-h-[88vh] flex flex-col items-center gap-2"
+            className="relative max-w-[92vw] max-h-[90vh] flex flex-col items-center gap-2"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setLightboxImage(null)}
               className="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-white dark:bg-[#1a1f27] text-slate-900 dark:text-white shadow-lg flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-[#2a323e]"
-              title="Close preview"
+              title="Close preview (Esc)"
             >
               <X size={16} />
             </button>
@@ -285,7 +356,53 @@ export default function AttachmentPreview({
               </span>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
+      )}
+
+      {/* In-App Video Player Lightbox Portal */}
+      {lightboxVideo && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-[9999] bg-black/85 flex items-center justify-center p-4"
+          onClick={() => setLightboxVideo(null)}
+        >
+          <div
+            className="bg-white dark:bg-[#141923] border border-slate-200 dark:border-[#2a3038] rounded-2xl shadow-2xl overflow-hidden max-w-[92vw] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-2.5 border-b border-slate-200 dark:border-[#2a3038] flex items-center justify-between gap-4 bg-white dark:bg-[#1a1f27]">
+              <div className="flex items-center gap-2 min-w-0">
+                <Film size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="text-xs font-semibold text-slate-900 dark:text-[#e6edf3] truncate max-w-[60vw]">
+                  {lightboxVideo.name}
+                </span>
+                {lightboxVideo.duration && (
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-[#232a33] text-slate-600 dark:text-slate-300 shrink-0">
+                    {lightboxVideo.duration}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxVideo(null)}
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#232a33] transition-colors cursor-pointer shrink-0"
+                title="Close video player (Esc)"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-2 bg-black flex items-center justify-center">
+              <video
+                src={lightboxVideo.url}
+                controls
+                autoPlay
+                playsInline
+                className="max-h-[80vh] max-w-[90vw] rounded-xl bg-black"
+              />
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -149,7 +150,20 @@ export default function MessageBubble({
   // Local state for tracking speech playback when operating per-message
   const [localIsSpeaking, setLocalIsSpeaking] = useState(false);
   const [lightboxMedia, setLightboxMedia] = useState(null);
+  const [lightboxVideo, setLightboxVideo] = useState(null);
   const activeUtteranceRef = useRef(null);
+
+  useEffect(() => {
+    if (!lightboxMedia && !lightboxVideo) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setLightboxMedia(null);
+        setLightboxVideo(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxMedia, lightboxVideo]);
 
   // Check if this specific message is currently speaking (via local state or parent TTS hook)
   const isThisMessageSpeaking = localIsSpeaking || (isSpeaking && (
@@ -344,20 +358,31 @@ export default function MessageBubble({
                   const isVid = att.type === 'video';
                   const src = isVid ? att.thumbnailDataUrl : att.dataUrl;
                   return isVid ? (
-                    <div
+                    <button
                       key={att.id || attIdx}
-                      className="relative w-32 h-24 rounded-xl overflow-hidden border border-black/15 dark:border-white/15 bg-slate-900 shadow-xs shrink-0"
-                      title={att.name || 'Attached video'}
+                      type="button"
+                      onClick={() => {
+                        const vidUrl = att.previewUrl || att.videoUrl || '';
+                        if (vidUrl) {
+                          setLightboxVideo({
+                            url: vidUrl,
+                            name: att.name || 'Attached video',
+                            duration: att.durationLabel || ''
+                          });
+                        }
+                      }}
+                      className="relative w-32 h-24 rounded-xl overflow-hidden border border-black/15 dark:border-white/15 bg-slate-900 shadow-xs shrink-0 cursor-pointer group/vid focus:outline-none text-left"
+                      title={att.previewUrl ? `Play ${att.name || 'video'}` : (att.name || 'Attached video')}
                     >
                       {src ? (
-                        <img src={src} alt={att.name || 'Video preview'} className="w-full h-full object-cover opacity-90" />
+                        <img src={src} alt={att.name || 'Video preview'} className="w-full h-full object-cover opacity-90 group-hover/vid:opacity-100 transition-opacity" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
                           <Film size={20} className="text-slate-400" />
                         </div>
                       )}
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <span className="w-7 h-7 rounded-full bg-black/65 text-white flex items-center justify-center">
+                        <span className="w-7 h-7 rounded-full bg-black/70 group-hover/vid:bg-emerald-600/90 text-white flex items-center justify-center transition-colors shadow-sm">
                           <Play size={12} className="ml-0.5 fill-current" />
                         </span>
                       </div>
@@ -365,7 +390,7 @@ export default function MessageBubble({
                         <span className="truncate">{att.name || 'Video'}</span>
                         {att.durationLabel && <span className="shrink-0 font-semibold">{att.durationLabel}</span>}
                       </div>
-                    </div>
+                    </button>
                   ) : (
                     <button
                       key={att.id || attIdx}
@@ -408,9 +433,9 @@ export default function MessageBubble({
                 <img src={msg.image} className="w-full h-full object-cover" alt="User Upload" />
               </button>
             ) : null}
-            {lightboxMedia && (
+            {lightboxMedia && typeof document !== 'undefined' && createPortal(
               <div
-                className="fixed inset-0 z-[10000] bg-black/85 flex items-center justify-center p-4"
+                className="fixed inset-0 z-[9999] bg-black/85 flex items-center justify-center p-4"
                 onClick={() => setLightboxMedia(null)}
               >
                 <div
@@ -421,7 +446,7 @@ export default function MessageBubble({
                     type="button"
                     onClick={() => setLightboxMedia(null)}
                     className="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-white dark:bg-[#1a1f27] text-slate-900 dark:text-white shadow-lg flex items-center justify-center cursor-pointer"
-                    title="Close preview"
+                    title="Close preview (Esc)"
                   >
                     <X size={16} />
                   </button>
@@ -434,7 +459,51 @@ export default function MessageBubble({
                     <span className="text-xs text-slate-300 font-medium">{lightboxMedia.name}</span>
                   )}
                 </div>
-              </div>
+              </div>,
+              document.body
+            )}
+            {lightboxVideo && typeof document !== 'undefined' && createPortal(
+              <div
+                className="fixed inset-0 z-[9999] bg-black/85 flex items-center justify-center p-4"
+                onClick={() => setLightboxVideo(null)}
+              >
+                <div
+                  className="bg-white dark:bg-[#141923] border border-slate-200 dark:border-[#2a3038] rounded-2xl shadow-2xl overflow-hidden max-w-[92vw] flex flex-col"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="px-4 py-2.5 border-b border-slate-200 dark:border-[#2a3038] flex items-center justify-between gap-4 bg-white dark:bg-[#1a1f27]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Film size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="text-xs font-semibold text-slate-900 dark:text-[#e6edf3] truncate max-w-[60vw]">
+                        {lightboxVideo.name}
+                      </span>
+                      {lightboxVideo.duration && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-[#232a33] text-slate-600 dark:text-slate-300 shrink-0">
+                          {lightboxVideo.duration}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxVideo(null)}
+                      className="p-1 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#232a33] transition-colors cursor-pointer shrink-0"
+                      title="Close video player (Esc)"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                  <div className="p-2 bg-black flex items-center justify-center">
+                    <video
+                      src={lightboxVideo.url}
+                      controls
+                      autoPlay
+                      playsInline
+                      className="max-h-[80vh] max-w-[90vw] rounded-xl bg-black"
+                    />
+                  </div>
+                </div>
+              </div>,
+              document.body
             )}
             {msg.role === 'image' ? (
               <div className="space-y-2"> 

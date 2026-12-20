@@ -6,6 +6,9 @@
  * - Dynamic active-model capability resolution
  */
 
+export const MAX_ATTACHMENTS = 20;
+export const MAX_VIDEO_ATTACHMENTS = 4;
+
 const VIDEO_EXT_RE = /\.(mp4|webm|mov|mkv|m4v|avi)$/i;
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i;
 

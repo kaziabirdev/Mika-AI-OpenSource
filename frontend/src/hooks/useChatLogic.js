@@ -4,6 +4,8 @@ import useChatStorage from './useChatStorage';
 import useChatStream from './useChatStream';
 import useChatMedia from './useChatMedia';
 import {
+  MAX_ATTACHMENTS,
+  MAX_VIDEO_ATTACHMENTS,
   isImageFile,
   isVideoFile,
   processImageAttachment,
@@ -161,16 +163,23 @@ export function useChatLogic({
   const [selectedFile, setSelectedFile] = useState(null);
   const [uploadedFile, setUploadedFile] = useState(null);
   const [mediaAttachments, setMediaAttachments] = useState([]);
+  const [attachmentLimitNotice, setAttachmentLimitNotice] = useState('');
   const mediaAttachmentsRef = useRef([]);
+  const sentMediaUrlsRef = useRef([]);
   mediaAttachmentsRef.current = mediaAttachments;
 
   useEffect(() => {
     return () => {
       (mediaAttachmentsRef.current || []).forEach(revokeMediaAttachmentUrl);
+      (sentMediaUrlsRef.current || []).forEach(url => {
+        try { URL.revokeObjectURL(url); } catch {}
+      });
+      sentMediaUrlsRef.current = [];
     };
   }, []);
 
   const removeMediaAttachment = useCallback((attachmentId) => {
+    setAttachmentLimitNotice('');
     setMediaAttachments(prev => {
       const target = prev.find(item => item.id === attachmentId);
       if (target) revokeMediaAttachmentUrl(target);
@@ -178,9 +187,21 @@ export function useChatLogic({
     });
   }, []);
 
-  const clearMediaAttachments = useCallback(() => {
+  const clearMediaAttachments = useCallback((options = {}) => {
+    const preserveSentUrls = Boolean(options?.preserveSentUrls);
+    setAttachmentLimitNotice('');
     setMediaAttachments(prev => {
-      prev.forEach(revokeMediaAttachmentUrl);
+      if (preserveSentUrls) {
+        prev.forEach(item => {
+          if (item?.previewUrl && item.type === 'video') {
+            sentMediaUrlsRef.current.push(item.previewUrl);
+          } else {
+            revokeMediaAttachmentUrl(item);
+          }
+        });
+      } else {
+        prev.forEach(revokeMediaAttachmentUrl);
+      }
       return [];
     });
   }, []);
@@ -489,9 +510,22 @@ export function useChatLogic({
         if (fileInputRef.current) fileInputRef.current.value = '';
         return;
       }
+      if (mediaAttachmentsRef.current.length >= MAX_ATTACHMENTS) {
+        setAttachmentLimitNotice(`Maximum ${MAX_ATTACHMENTS} attachments per message`);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
       try {
         const processed = await processImageAttachment(file);
-        setMediaAttachments(prev => [...prev, processed].slice(0, 8));
+        setMediaAttachments(prev => {
+          if (prev.length >= MAX_ATTACHMENTS) {
+            revokeMediaAttachmentUrl(processed);
+            setAttachmentLimitNotice(`Maximum ${MAX_ATTACHMENTS} attachments per message`);
+            return prev;
+          }
+          setAttachmentLimitNotice('');
+          return [...prev, processed];
+        });
       } catch (err) {
         console.warn("Could not process image attachment:", err);
       }
@@ -505,9 +539,34 @@ export function useChatLogic({
         if (fileInputRef.current) fileInputRef.current.value = '';
         return;
       }
+      const currentList = mediaAttachmentsRef.current || [];
+      if (currentList.length >= MAX_ATTACHMENTS) {
+        setAttachmentLimitNotice(`Maximum ${MAX_ATTACHMENTS} attachments per message`);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
+      const currentVideoCount = currentList.filter(item => item.type === 'video').length;
+      if (currentVideoCount >= MAX_VIDEO_ATTACHMENTS) {
+        setAttachmentLimitNotice(`Maximum ${MAX_VIDEO_ATTACHMENTS} videos per message`);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
       try {
         const processed = await processVideoAttachment(file, 5);
-        setMediaAttachments(prev => [...prev, processed].slice(0, 4));
+        setMediaAttachments(prev => {
+          if (prev.length >= MAX_ATTACHMENTS) {
+            revokeMediaAttachmentUrl(processed);
+            setAttachmentLimitNotice(`Maximum ${MAX_ATTACHMENTS} attachments per message`);
+            return prev;
+          }
+          if (prev.filter(i => i.type === 'video').length >= MAX_VIDEO_ATTACHMENTS) {
+            revokeMediaAttachmentUrl(processed);
+            setAttachmentLimitNotice(`Maximum ${MAX_VIDEO_ATTACHMENTS} videos per message`);
+            return prev;
+          }
+          setAttachmentLimitNotice('');
+          return [...prev, processed];
+        });
       } catch (err) {
         console.warn("Could not process video attachment:", err);
       }
@@ -696,6 +755,7 @@ export function useChatLogic({
       mime: item.mime,
       durationLabel: item.durationLabel || '',
       dataUrl: item.dataUrl || '',
+      previewUrl: item.type === 'video' ? (item.previewUrl || '') : '',
       thumbnailDataUrl: item.thumbnailDataUrl || '',
       keyframes: Array.isArray(item.keyframes) ? item.keyframes : []
     }));
@@ -724,7 +784,7 @@ export function useChatLogic({
     setLastFrameImage(null);
     setUploadedFile(null); 
     setSelectedFile(null);
-    clearMediaAttachments();
+    clearMediaAttachments({ preserveSentUrls: true });
     if (fileInputRef.current) fileInputRef.current.value = '';
 
     const historySnapshot = (activeChat && activeChat.messages) ? [...activeChat.messages] : [];
@@ -867,6 +927,8 @@ export function useChatLogic({
     uploadedFile,
     setUploadedFile,
     mediaAttachments,
+    attachmentLimitNotice,
+    setAttachmentLimitNotice,
     removeMediaAttachment,
     clearMediaAttachments,
     editingMessage,
