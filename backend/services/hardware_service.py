@@ -125,9 +125,12 @@ def get_system_hardware_info():
     # Robust OS-level fallback if PyTorch does not report GPU
     if not has_gpu:
         try:
+            import sys as _sys
+            _cnw = 0x08000000 if _sys.platform == "win32" else 0
             res = subprocess.run(
                 ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=1.5
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=1.5,
+                creationflags=_cnw,
             )
             if res.returncode == 0 and res.stdout.strip():
                 lines = res.stdout.strip().split("\n")

@@ -217,6 +217,7 @@ def chat():
             except Exception:
                 enabled_tools = {}
             source_chat_id = str(form.get('chatId') or form.get('chat_id') or '').strip()
+            is_temporary_chat = str(form.get('is_temporary') or form.get('isTemporary') or '').strip().lower() in ('true', '1', 'yes')
             
             uploaded_file = request.files.get('file')
             if uploaded_file and uploaded_file.filename:
@@ -256,6 +257,7 @@ def chat():
             active_skill = data.get('active_skill') if isinstance(data.get('active_skill'), dict) else None
             enabled_tools = data.get('enabled_tools') if isinstance(data.get('enabled_tools'), dict) else {}
             source_chat_id = str(data.get('chatId') or data.get('chat_id') or '').strip()
+            is_temporary_chat = bool(data.get('is_temporary') or data.get('isTemporary'))
             
             media_attachments = data.get('media_attachments') if isinstance(data.get('media_attachments'), list) else []
             inline_image_data = data.get('image') if isinstance(data.get('image'), str) and data.get('image', '').startswith('data:image') else None
@@ -398,7 +400,7 @@ def chat():
                     yield f"I encountered an error generating the {m_type}: {str(gen_err)}"
                 finally:
                     try:
-                        if user_input.strip():
+                        if not is_temporary_chat and user_input.strip():
                             memory_service.extract_and_store_memories_async(
                                 user_message=user_input,
                                 active_model_id=selected_model,
@@ -559,10 +561,11 @@ def chat():
                     pass
 
         # Mem0-Style Long-Term Memory Recall & Explicit Remember/Forget Handling
+        # Strictly bypassed in Temporary Chat privacy mode so nothing is read or stored.
         explicit_memory_event = None
         recalled_memories = []
         memory_sse_events = []
-        if user_input.strip() and memory_service.is_memory_enabled():
+        if not is_temporary_chat and user_input.strip() and memory_service.is_memory_enabled():
             try:
                 explicit_memory_event = memory_service.apply_explicit_memory_command(
                     user_input, source_chat_id=source_chat_id
@@ -771,7 +774,7 @@ def chat():
                     yield f"Error: Cloud API generation failed - {str(e)}"
                 finally:
                     try:
-                        if user_input.strip():
+                        if not is_temporary_chat and user_input.strip():
                             memory_service.extract_and_store_memories_async(
                                 user_message=user_input,
                                 active_model_id=selected_model,
@@ -911,7 +914,9 @@ def chat():
                 finally:
                     if acquired_local_lock:
                         llm_inference_lock.release()
-            except (Exception, BaseException) as e:
+            except GeneratorExit:
+                return
+            except Exception as e:
                 print(f"❌ Chat generation error: {e}")
                 yield f"\n\n[Error: Inference pipeline exception - {str(e)}]"
             finally:
@@ -920,7 +925,8 @@ def chat():
                         active_llm.reset()
                     except Exception:
                         pass
-                _schedule_memory_extraction()
+                if not is_temporary_chat:
+                    _schedule_memory_extraction()
                 state_svc.is_processing = False
 
         return Response(stream_with_context(generate()), mimetype='text/plain')

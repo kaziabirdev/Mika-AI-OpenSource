@@ -104,7 +104,16 @@ app = Flask(
     static_url_path='/static',
     template_folder='templates',
 )
-CORS(app)
+import re as _re
+_cors_env = os.environ.get('MIKA_CORS_ORIGINS', '').strip()
+if _cors_env:
+    _allowed_origins = [o.strip() for o in _cors_env.split(',') if o.strip()]
+else:
+    _allowed_origins = [
+        _re.compile(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$"),
+        "null",
+    ]
+CORS(app, resources={r"/*": {"origins": _allowed_origins}})
 
 # Register Modular Flask Blueprints
 app.register_blueprint(system_bp)
@@ -177,4 +186,6 @@ if __name__ == '__main__':
                 pass
     threading.Thread(target=open_browser, daemon=True).start()
     
-    app.run(host='0.0.0.0', port=5000, debug=False, threaded=True)
+    bind_host = os.environ.get('MIKA_HOST', '127.0.0.1').strip() or '127.0.0.1'
+    bind_port = int(os.environ.get('MIKA_PORT', '5000'))
+    app.run(host=bind_host, port=bind_port, debug=False, threaded=True)

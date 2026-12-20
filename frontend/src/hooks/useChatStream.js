@@ -43,7 +43,8 @@ export default function useChatStream({
     forcedTool = null,
     targetChatId = null,
     updateMessagesOverride = null,
-    currentMediaAttachments = []
+    currentMediaAttachments = [],
+    isTemporary = false
   }) => {
     const streamChatId = targetChatId || activeChatId;
     const scopedUpdateMessages = typeof updateMessagesOverride === 'function' ? updateMessagesOverride : updateMessages;
@@ -153,6 +154,7 @@ export default function useChatStream({
           formData.append('response_style', responseStyle);
           formData.append('temperature', String(temperature));
           formData.append('think_mode', String(effectiveThinkMode));
+          formData.append('is_temporary', String(Boolean(isTemporary)));
           if (activeSkill && activeSkill.instructions) {
             formData.append('active_skill', JSON.stringify({ name: activeSkill.name, instructions: activeSkill.instructions }));
           }
@@ -197,6 +199,7 @@ export default function useChatStream({
             response_style: responseStyle,
             temperature: temperature,
             think_mode: effectiveThinkMode,
+            is_temporary: Boolean(isTemporary),
             active_skill: activeSkill && activeSkill.instructions ? { name: activeSkill.name, instructions: activeSkill.instructions } : null,
             enabled_tools: enabledTools || null,
             ...(forcedTool ? { forced_tool: forcedTool } : {})

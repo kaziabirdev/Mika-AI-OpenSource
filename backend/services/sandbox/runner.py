@@ -116,6 +116,7 @@ def execute_python_sandbox(
 
     t0 = time.monotonic()
     try:
+        cnw = 0x08000000 if sys.platform == 'win32' else 0
         proc = subprocess.run(
             [sys.executable, '-I', bootstrap_path],
             cwd=tmp_dir,
@@ -123,6 +124,7 @@ def execute_python_sandbox(
             capture_output=True,
             text=True,
             timeout=eff_timeout,
+            creationflags=cnw,
         )
         elapsed_ms = int((time.monotonic() - t0) * 1000)
         stdout = _truncate_output(proc.stdout)

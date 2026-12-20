@@ -678,6 +678,7 @@ export function useChatLogic({
           currentMode,
           currentFile,
           currentMediaAttachments,
+          isTemporary: Boolean(isTemporaryMode),
           historyToUse,
           fromVoice,
           forceWebSearch,

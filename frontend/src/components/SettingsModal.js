@@ -117,6 +117,7 @@ export default function SettingsModal({
   const [showKeyVisibility, setShowKeyVisibility] = useState({});
   const [showAllWallpapers, setShowAllWallpapers] = useState(false);
   const profileInputRef = useRef(null);
+  const contentScrollRef = useRef(null);
 
   // Debounce refs for smooth toast notifications
   const promptDebounceRef = useRef(null);
@@ -699,6 +700,12 @@ export default function SettingsModal({
     }
   };
 
+  useEffect(() => {
+    if (contentScrollRef.current) {
+      contentScrollRef.current.scrollTop = 0;
+    }
+  }, [activeTab]);
+
   // Close on Escape key press
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -752,8 +759,17 @@ export default function SettingsModal({
             initial={{ opacity: 0, scale: 0.95 }} 
             animate={{ opacity: 1, scale: 1 }} 
             exit={{ opacity: 0, scale: 0.95 }} 
-            className="bg-white dark:bg-[#161b22] border border-transparent dark:border-[#2a3038] rounded-2xl shadow-2xl w-[94vw] max-w-[1080px] h-[86vh] max-h-[820px] overflow-hidden flex flex-col md:flex-row text-gray-800 dark:text-[#e6edf3]"
+            className="relative bg-white dark:bg-[#161b22] border border-transparent dark:border-[#2a3038] rounded-2xl shadow-2xl w-[94vw] max-w-[1080px] h-[86vh] max-h-[820px] overflow-hidden flex flex-col md:flex-row text-gray-800 dark:text-[#e6edf3]"
           >
+            <button 
+              type="button"
+              onClick={() => setIsSettingsOpen(false)} 
+              className="absolute top-3.5 right-3.5 p-1.5 bg-white/90 dark:bg-gray-900/90 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full text-gray-400 hover:text-black dark:hover:text-white cursor-pointer transition-colors z-30 shadow-xs"
+              title={t('common.close', 'Close settings')}
+              aria-label={t('common.close', 'Close settings')}
+            >
+              <X size={18} />
+            </button>
             {/* Sidebar navigation tabs (horizontal scroll on <768px, left sidebar on md+) */}
             <div className="w-full md:w-56 bg-gray-50/90 dark:bg-[#0f1419] border-b md:border-b-0 md:border-r border-gray-100 dark:border-[#2a3038] p-2.5 md:p-3 flex flex-row md:flex-col gap-1 shrink-0 overflow-x-auto md:overflow-y-auto">
               <div className="hidden md:flex items-center gap-2.5 px-2 py-2 mb-2">
@@ -807,17 +823,8 @@ export default function SettingsModal({
             </div>
 
             {/* Main tab content */}
-            <div className="flex-1 p-6 relative flex flex-col overflow-y-auto bg-white dark:bg-gray-900">
-              <button 
-                type="button"
-                onClick={() => setIsSettingsOpen(false)} 
-                className="absolute top-4 right-4 p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full text-gray-400 hover:text-black dark:hover:text-white cursor-pointer transition-colors z-10"
-                title={t('common.close', 'Close settings')}
-              >
-                <X size={18} />
-              </button>
-              
-              <h2 className="text-lg font-bold text-gray-800 dark:text-gray-100 mb-6">
+            <div ref={contentScrollRef} className="flex-1 p-6 relative flex flex-col overflow-y-auto bg-white dark:bg-gray-900">
+              <h2 className="text-lg font-bold text-gray-800 dark:text-gray-100 mb-6 pr-8">
                 {t(`settings.tabs.${activeTab.toLowerCase().replace(' ', '_')}`, activeTab)}
               </h2>
 

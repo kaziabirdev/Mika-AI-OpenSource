@@ -651,8 +651,19 @@ export default function StudioMentionMenu({
         onClose?.();
       }
     };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose?.();
+      }
+    };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKeyDown, { capture: true });
+    };
   }, [isOpen, anchorRef, onClose]);
 
   useEffect(() => {

@@ -311,7 +311,16 @@ def normalize_hf_repo(repo_or_url: str) -> str:
             raise ValueError("Repository must be in 'owner/repo-name' format.")
         repo = f"{parts[0]}/{parts[1]}"
 
-    if not re.match(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", repo):
+    owner, repo_name = repo.split("/", 1)
+    if (
+        owner in (".", "..")
+        or repo_name in (".", "..")
+        or ".." in owner
+        or ".." in repo_name
+        or owner.startswith(".")
+        or repo_name.startswith(".")
+        or not re.match(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", repo)
+    ):
         raise ValueError(f"Invalid Hugging Face repository identifier: '{repo}'")
     return repo
 

@@ -185,12 +185,14 @@ def get_obscura_version(binary_path: Optional[str] = None) -> Optional[str]:
 
     version_str: Optional[str] = None
     try:
+        cnw = 0x08000000 if sys.platform == 'win32' else 0
         proc = subprocess.run(
             [path, '--version'],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=3,
+            creationflags=cnw,
         )
         out = ((proc.stdout or '') + ' ' + (proc.stderr or '')).strip()
         if proc.returncode == 0 and out:
