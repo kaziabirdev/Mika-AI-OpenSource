@@ -117,8 +117,12 @@ def execute_python_sandbox(
     t0 = time.monotonic()
     try:
         cnw = 0x08000000 if sys.platform == 'win32' else 0
+        if getattr(sys, 'frozen', False):
+            sandbox_cmd = [sys.executable, '--sandbox-bootstrap', bootstrap_path]
+        else:
+            sandbox_cmd = [sys.executable, '-I', bootstrap_path]
         proc = subprocess.run(
-            [sys.executable, '-I', bootstrap_path],
+            sandbox_cmd,
             cwd=tmp_dir,
             stdin=subprocess.DEVNULL,
             capture_output=True,

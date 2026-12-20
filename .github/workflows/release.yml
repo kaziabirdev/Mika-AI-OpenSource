@@ -58,11 +58,12 @@ jobs:
           echo "=== Final Linux AppImage size ==="
           ls -lh dist/Mika-AI-Linux-x86_64.AppImage
 
-      - name: Smoke test frozen Linux binary on read-only bundle (--headless-check)
+      - name: Smoke test frozen Linux binary from /tmp on read-only bundle (--headless-check)
         run: |
+          BUNDLE_BIN="$(pwd)/dist/MikaAI/MikaAI"
           trap 'chmod -R u+w dist/MikaAI || true' EXIT
           chmod -R a-w dist/MikaAI
-          ./dist/MikaAI/MikaAI --headless-check
+          (cd /tmp && "$BUNDLE_BIN" --headless-check)
           chmod -R u+w dist/MikaAI
 
       - name: Upload Linux AppImage artifact
@@ -104,10 +105,17 @@ jobs:
         run: |
           python -m PyInstaller --noconfirm --clean packaging/mika_ai.spec
 
-      - name: Smoke test frozen Windows binary (--headless-check)
+      - name: Smoke test frozen Windows binary from temp dir (--headless-check)
         shell: pwsh
         run: |
-          .\dist\MikaAI\MikaAI.exe --headless-check
+          $BundleBin = Join-Path (Get-Location) "dist\MikaAI\MikaAI.exe"
+          Push-Location $env:TEMP
+          try {
+            & $BundleBin --headless-check
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Pop-Location
+          }
 
       - name: Build Inno Setup Installer
         shell: pwsh
@@ -162,9 +170,10 @@ jobs:
           chmod +x packaging/build_macos_dmg.sh
           ./packaging/build_macos_dmg.sh
 
-      - name: Smoke test frozen macOS binary (--headless-check)
+      - name: Smoke test frozen macOS binary from /tmp (--headless-check)
         run: |
-          ./dist/MikaAI.app/Contents/MacOS/MikaAI --headless-check
+          BUNDLE_BIN="$(pwd)/dist/MikaAI.app/Contents/MacOS/MikaAI"
+          (cd /tmp && "$BUNDLE_BIN" --headless-check)
 
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4

@@ -819,8 +819,10 @@ def delete_llm_model():
             "message": f"Removed referenced local model '{spec.get('name', model_id)}' from Mika AI (original file preserved on disk)."
         })
 
+    from core.paths import get_app_data_dir
+
     models_dir = Path(get_models_dir())
-    backend_root = Path(BACKEND_DIR)
+    user_root = get_app_data_dir(ensure=False)
     fn = spec.get('filename', f'{model_id}.gguf')
     candidates = [
         models_dir / fn,
@@ -828,9 +830,15 @@ def delete_llm_model():
         models_dir / f"{model_id}.gguf",
         models_dir / f"{model_id}.gguf.download",
         Path(get_part_path(str(models_dir / fn))),
-        backend_root / fn,
-        backend_root / f"{model_id}.gguf",
+        user_root / fn,
+        user_root / f"{model_id}.gguf",
     ]
+    if not getattr(sys, 'frozen', False):
+        backend_root = Path(BACKEND_DIR)
+        candidates.extend([
+            backend_root / fn,
+            backend_root / f"{model_id}.gguf",
+        ])
     found_path = find_llm_model_path(model_id)
     if found_path:
         fp = Path(found_path)

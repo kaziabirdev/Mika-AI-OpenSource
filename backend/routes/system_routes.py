@@ -4,8 +4,13 @@ import sys
 import subprocess
 import requests
 import psutil
-from flask import Blueprint, request, jsonify, render_template, send_from_directory, current_app
+from flask import Blueprint, abort, request, jsonify, render_template, send_from_directory, current_app
 
+from core.paths import (
+    get_backend_static_dir,
+    get_frontend_build_dir,
+    get_resource_path,
+)
 import services.state_service as state_svc
 from services.hardware_service import get_system_hardware_profile
 
@@ -21,19 +26,21 @@ except Exception:
 system_bp = Blueprint('system_bp', __name__)
 
 def _get_frontend_build_dir():
-    candidates = []
+    candidates = [str(get_frontend_build_dir())]
     if getattr(sys, 'frozen', False):
         meipass = getattr(sys, '_MEIPASS', None)
         if meipass:
             candidates.append(os.path.join(meipass, 'frontend', 'build'))
+            candidates.append(os.path.join(meipass, 'frontend', 'dist'))
         exe_dir = os.path.dirname(sys.executable)
         candidates.append(os.path.join(exe_dir, 'frontend', 'build'))
         candidates.append(os.path.join(exe_dir, '_internal', 'frontend', 'build'))
-    backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    candidates.append(os.path.abspath(os.path.join(backend_dir, '..', 'frontend', 'build')))
-    candidates.append(os.path.abspath(os.path.join(os.getcwd(), 'frontend', 'build')))
+    else:
+        backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        candidates.append(os.path.abspath(os.path.join(backend_dir, '..', 'frontend', 'build')))
+        candidates.append(os.path.abspath(os.path.join(os.getcwd(), 'frontend', 'build')))
     for build_dir in candidates:
-        if os.path.isfile(os.path.join(build_dir, 'index.html')):
+        if build_dir and os.path.isfile(os.path.join(build_dir, 'index.html')):
             return build_dir
     return None
 
@@ -45,18 +52,16 @@ def index():
     return render_template('index.html')
 
 def _get_backend_static_dir():
-    backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(backend_dir, 'static')
+    return str(get_backend_static_dir())
 
 
 def _get_asset_search_dirs(asset_type):
-    """Returns candidate asset directories, preferring the production build."""
+    """Returns candidate asset directories, preferring the bundled production build."""
     candidates = []
     build_dir = _get_frontend_build_dir()
     if build_dir:
         candidates.append(os.path.join(build_dir, asset_type))
-    backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    candidates.append(os.path.abspath(os.path.join(backend_dir, '..', 'frontend', 'public', asset_type)))
+    candidates.append(str(get_resource_path('frontend', 'public', asset_type)))
     candidates.append(os.path.join(_get_backend_static_dir(), asset_type))
     return candidates
 
@@ -66,10 +71,12 @@ def serve_frontend_static(filename):
     build_dir = _get_frontend_build_dir()
     if build_dir:
         build_static = os.path.join(build_dir, 'static')
-        if os.path.exists(os.path.join(build_static, filename)):
+        if os.path.isfile(os.path.join(build_static, filename)):
             return send_from_directory(build_static, filename)
     static_folder = current_app.static_folder or _get_backend_static_dir()
-    return send_from_directory(static_folder, filename)
+    if static_folder and os.path.isfile(os.path.join(static_folder, filename)):
+        return send_from_directory(static_folder, filename)
+    abort(404)
 
 @system_bp.route('/manifest.json')
 @system_bp.route('/favicon.ico')
@@ -78,10 +85,12 @@ def serve_frontend_static(filename):
 def serve_root_assets():
     asset_name = request.path.lstrip('/')
     build_dir = _get_frontend_build_dir()
-    if build_dir and os.path.exists(os.path.join(build_dir, asset_name)):
+    if build_dir and os.path.isfile(os.path.join(build_dir, asset_name)):
         return send_from_directory(build_dir, asset_name)
     static_folder = current_app.static_folder or _get_backend_static_dir()
-    return send_from_directory(static_folder, asset_name)
+    if static_folder and os.path.isfile(os.path.join(static_folder, asset_name)):
+        return send_from_directory(static_folder, asset_name)
+    abort(404)
 
 @system_bp.route('/assets/<path:filename>')
 def serve_custom_assets(filename):
@@ -91,25 +100,25 @@ def serve_custom_assets(filename):
         candidates.append(os.path.join(build_dir, 'assets'))
     candidates.append(os.path.join(_get_backend_static_dir(), 'assets'))
     for assets_dir in candidates:
-        if os.path.exists(os.path.join(assets_dir, filename)):
+        if os.path.isfile(os.path.join(assets_dir, filename)):
             return send_from_directory(assets_dir, filename)
-    return send_from_directory(candidates[0], filename)
+    abort(404)
 
 @system_bp.route('/mascots/<path:filename>')
 def serve_mascot_assets(filename):
     candidates = _get_asset_search_dirs('mascots')
     for mascots_dir in candidates:
-        if os.path.exists(os.path.join(mascots_dir, filename)):
+        if os.path.isfile(os.path.join(mascots_dir, filename)):
             return send_from_directory(mascots_dir, filename)
-    return send_from_directory(candidates[0], filename)
+    abort(404)
 
 @system_bp.route('/wallpapers/<path:filename>')
 def serve_wallpaper_assets(filename):
     candidates = _get_asset_search_dirs('wallpapers')
     for wallpapers_dir in candidates:
-        if os.path.exists(os.path.join(wallpapers_dir, filename)):
+        if os.path.isfile(os.path.join(wallpapers_dir, filename)):
             return send_from_directory(wallpapers_dir, filename)
-    return send_from_directory(candidates[0], filename)
+    abort(404)
 
 @system_bp.route('/stats', methods=['GET'])
 def get_stats():

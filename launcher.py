@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import runpy
 import shutil
 import signal
 import socket
@@ -43,6 +44,51 @@ else:
 
 if str(_BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(_BACKEND_DIR))
+
+
+def _configure_frozen_environment() -> None:
+    """Configure SSL CA bundle and writable library cache dirs for frozen desktop builds."""
+    if not getattr(sys, "frozen", False):
+        return
+
+    os.environ.setdefault("MIKA_USE_USER_DATA", "1")
+
+    # 1. Point OpenSSL / requests / huggingface_hub at bundled certifi CA certificates
+    #    so HTTPS never fails with CERTIFICATE_VERIFY_FAILED on fresh OS installs.
+    try:
+        import certifi
+
+        ca_bundle = certifi.where()
+        if ca_bundle and Path(ca_bundle).is_file():
+            cur_ssl = os.environ.get("SSL_CERT_FILE", "")
+            if not cur_ssl or not Path(cur_ssl).is_file():
+                os.environ["SSL_CERT_FILE"] = ca_bundle
+            cur_req = os.environ.get("REQUESTS_CA_BUNDLE", "")
+            if not cur_req or not Path(cur_req).is_file():
+                os.environ["REQUESTS_CA_BUNDLE"] = ca_bundle
+            cur_curl = os.environ.get("CURL_CA_BUNDLE", "")
+            if not cur_curl or not Path(cur_curl).is_file():
+                os.environ["CURL_CA_BUNDLE"] = ca_bundle
+    except Exception:
+        pass
+
+    # 2. Route third-party runtime caches (matplotlib font cache, HF cache) to the
+    #    writable MikaAI user data directory so libraries never write into read-only paths.
+    try:
+        from core.paths import get_app_data_dir
+
+        cache_root = get_app_data_dir(ensure=True) / "cache"
+        mpl_dir = cache_root / "matplotlib"
+        hf_dir = cache_root / "huggingface"
+        mpl_dir.mkdir(parents=True, exist_ok=True)
+        hf_dir.mkdir(parents=True, exist_ok=True)
+        os.environ.setdefault("MPLCONFIGDIR", str(mpl_dir))
+        os.environ.setdefault("HF_HOME", str(hf_dir))
+    except Exception:
+        pass
+
+
+_configure_frozen_environment()
 
 CREATE_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
@@ -170,23 +216,36 @@ def _wait_until_terminated(url: str) -> None:
                 pass
 
 
+def _can_attempt_pywebview() -> bool:
+    """Return False on headless Linux or Linux without PyGObject/Qt bindings to avoid noisy tracebacks."""
+    if sys.platform.startswith("linux"):
+        if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            return False
+        import importlib.util
+
+        if importlib.util.find_spec("gi") is None and importlib.util.find_spec("qtpy") is None:
+            return False
+    return True
+
+
 def _launch_desktop_window(url: str, app_data_dir: Path) -> None:
     """Open Mika AI in a native pywebview window, with isolated `--app=` browser fallback."""
-    try:
-        import webview  # type: ignore
+    if _can_attempt_pywebview():
+        try:
+            import webview  # type: ignore
 
-        webview.create_window(
-            title="Mika AI",
-            url=url,
-            width=1280,
-            height=840,
-            min_size=(960, 640),
-            resizable=True,
-        )
-        webview.start(debug=False)
-        return
-    except Exception as exc:
-        print(f"Notice: pywebview native window unavailable ({exc}); using standalone app-window fallback.")
+            webview.create_window(
+                title="Mika AI",
+                url=url,
+                width=1280,
+                height=840,
+                min_size=(960, 640),
+                resizable=True,
+            )
+            webview.start(debug=False)
+            return
+        except Exception as exc:
+            print(f"Notice: pywebview native window unavailable ({exc}); using standalone app-window fallback.")
 
     browser_exe = _find_chromium_app_browser()
     if browser_exe:
@@ -251,7 +310,24 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Mika AI Native Desktop Launcher")
     parser.add_argument("--port", type=int, default=int(os.environ.get("MIKA_PORT", "5000")), help="Preferred loopback port (default: 5000)")
     parser.add_argument("--headless-check", action="store_true", help="Boot Flask, verify /api/llm/models HTTP 200 and paths, then exit cleanly")
+    parser.add_argument("--desktop-hud", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--sandbox-bootstrap", type=str, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args()
+
+    # Internal child-process entry points when running as a frozen executable
+    if args.desktop_hud:
+        from services.desktop_hud import run_floating_hud
+
+        run_floating_hud()
+        return 0
+
+    if args.sandbox_bootstrap:
+        script_path = Path(args.sandbox_bootstrap)
+        if not script_path.is_file():
+            print(f"Sandbox bootstrap script not found: {script_path}", file=sys.stderr)
+            return 2
+        runpy.run_path(str(script_path), run_name="__main__")
+        return 0
 
     os.environ["MIKA_NO_BROWSER_POPUP"] = "1"
     host = "127.0.0.1"

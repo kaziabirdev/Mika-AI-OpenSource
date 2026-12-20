@@ -22,7 +22,7 @@ from typing import Any, Callable, Dict, Optional
 
 import requests
 
-from core.paths import get_backend_dir, get_bin_dir
+from core.paths import get_backend_dir, get_bin_dir, get_resource_path
 
 BACKEND_DIR = str(get_backend_dir())
 BIN_DIR = str(get_bin_dir(ensure=False))
@@ -102,10 +102,11 @@ def _find_partial_files() -> list:
 
 def get_obscura_binary_path() -> Optional[str]:
     """
-    Checks backend/bin/obscura (or .exe on Windows) first,
+    Checks writable user bin/obscura first, then read-only bundled backend/bin,
     then falls back to system PATH via shutil.which('obscura').
     """
-    local_candidate = os.path.join(BIN_DIR, _get_binary_filename())
+    bin_name = _get_binary_filename()
+    local_candidate = os.path.join(BIN_DIR, bin_name)
     if os.path.isfile(local_candidate):
         if platform.system().lower() == 'windows' or os.access(local_candidate, os.X_OK):
             return local_candidate
@@ -115,6 +116,12 @@ def get_obscura_binary_path() -> Optional[str]:
                 return local_candidate
         except OSError:
             pass
+
+    bundled_candidate = str(get_resource_path('backend', 'bin', bin_name))
+    if os.path.isfile(bundled_candidate) and (
+        platform.system().lower() == 'windows' or os.access(bundled_candidate, os.X_OK)
+    ):
+        return bundled_candidate
 
     return shutil.which('obscura')
 

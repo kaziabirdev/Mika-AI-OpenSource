@@ -11,38 +11,91 @@ if sys.stderr and hasattr(sys.stderr, 'reconfigure'):
 
 # --- ULTIMATE FIX FOR PYINSTALLER METADATA ERRORS ---
 if getattr(sys, 'frozen', False):
-    from unittest.mock import MagicMock
     import importlib.metadata
-    
+    import importlib.util
+    from unittest.mock import MagicMock
+
     if not hasattr(importlib.metadata, 'original_version'):
         try:
             importlib.metadata.original_version = importlib.metadata.version
         except Exception:
             pass
+    if not hasattr(importlib.metadata, 'original_distribution'):
+        try:
+            importlib.metadata.original_distribution = importlib.metadata.distribution
+        except Exception:
+            pass
+
+    _DIST_TO_IMPORT_NAME = {
+        'pillow': 'PIL',
+        'pyyaml': 'yaml',
+        'huggingface-hub': 'huggingface_hub',
+        'typing-extensions': 'typing_extensions',
+        'flask-cors': 'flask_cors',
+        'llama-cpp-python': 'llama_cpp',
+        'imageio-ffmpeg': 'imageio_ffmpeg',
+        'pypdf2': 'PyPDF2',
+        'scikit-learn': 'sklearn',
+        'beautifulsoup4': 'bs4',
+        'opencv-python': 'cv2',
+        'opencv-python-headless': 'cv2',
+    }
+
+    def _is_package_bundled(package_name: str) -> bool:
+        norm = package_name.lower().replace("_", "-")
+        candidates = []
+        if norm in _DIST_TO_IMPORT_NAME:
+            candidates.append(_DIST_TO_IMPORT_NAME[norm])
+        candidates.append(package_name.replace("-", "_"))
+        candidates.append(norm.replace("-", "_"))
+        for mod_name in candidates:
+            if not mod_name:
+                continue
+            if mod_name in sys.modules:
+                return True
+            try:
+                if importlib.util.find_spec(mod_name) is not None:
+                    return True
+            except Exception:
+                continue
+        return False
 
     def mock_version(package_name):
+        orig_ver = getattr(importlib.metadata, 'original_version', None)
+        if callable(orig_ver):
+            try:
+                return orig_ver(package_name)
+            except Exception:
+                pass
+
+        # CRITICAL: Do NOT spoof versions for uninstalled optional packages (e.g. optree,
+        # torchvision, xformers, flash_attn, jax, tensorflow), otherwise torch/transformers/diffusers
+        # assume they are installed and crash trying to import them.
+        if not _is_package_bundled(package_name):
+            raise importlib.metadata.PackageNotFoundError(package_name)
+
         normalized_name = package_name.lower().replace("_", "-")
         known_packages = {
             'imageio': '2.34.0',
             'huggingface-hub': '0.34.0',
-            'diffusers': '0.29.0',
-            'transformers': '4.41.0',
-            'accelerate': '0.30.0',
-            'packaging': '23.0',
+            'diffusers': '0.32.0',
+            'transformers': '4.46.0',
+            'accelerate': '1.2.0',
+            'packaging': '24.0',
             'tqdm': '4.66.0',
-            'tokenizers': '0.22.1',   
+            'tokenizers': '0.22.1',
             'numpy': '1.26.4',
-            'requests': '2.31.0',
-            'filelock': '3.13.1',
-            'regex': '2023.10.3',
-            'torch': '2.2.0',
-            'safetensors': '0.4.3',
+            'requests': '2.32.0',
+            'filelock': '3.16.0',
+            'regex': '2024.9.11',
+            'torch': '2.6.0',
+            'safetensors': '0.8.0',
             'click': '8.1.7',
-            'pillow': '10.2.0',
-            'typing-extensions': '4.9.0',
-            'fsspec': '2024.2.0',
+            'pillow': '10.4.0',
+            'typing-extensions': '4.12.0',
+            'fsspec': '2024.6.0',
             'yaml': '6.0.1',
-            'pyyaml': '6.0.1'
+            'pyyaml': '6.0.1',
         }
         if package_name in known_packages:
             return known_packages[package_name]
@@ -50,8 +103,21 @@ if getattr(sys, 'frozen', False):
             return known_packages[normalized_name]
         return "1.0.0"
 
+    def mock_distribution(package_name):
+        orig_dist = getattr(importlib.metadata, 'original_distribution', None)
+        if callable(orig_dist):
+            try:
+                return orig_dist(package_name)
+            except Exception:
+                pass
+        if not _is_package_bundled(package_name):
+            raise importlib.metadata.PackageNotFoundError(package_name)
+        m = MagicMock()
+        m.version = mock_version(package_name)
+        return m
+
     importlib.metadata.version = mock_version
-    importlib.metadata.distribution = MagicMock()
+    importlib.metadata.distribution = mock_distribution
 
 from flask import Flask
 from flask_cors import CORS
@@ -95,12 +161,18 @@ def _resolve_frontend_static_folder():
     from core.paths import get_frontend_static_dir
     return str(get_frontend_static_dir())
 
+
+def _resolve_templates_folder():
+    from core.paths import get_templates_dir
+    return str(get_templates_dir())
+
+
 # Initialize Flask application
 app = Flask(
     __name__,
     static_folder=_resolve_frontend_static_folder(),
     static_url_path='/static',
-    template_folder='templates',
+    template_folder=_resolve_templates_folder(),
 )
 import re as _re
 _cors_env = os.environ.get('MIKA_CORS_ORIGINS', '').strip()

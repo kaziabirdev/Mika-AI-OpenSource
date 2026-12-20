@@ -63,7 +63,15 @@ def _default_pip_runner(
     if cancel_event.is_set():
         raise EngineInstallCancelled('Cancelled before package installation')
 
+    if getattr(sys, 'frozen', False):
+        raise RuntimeError(
+            "Runtime pip package installation is unavailable in the standalone packaged desktop app "
+            "(the application bundle is immutable). Pre-bundled engines work out of the box, or run "
+            "Mika AI from a Python virtual environment to install extra pip packages."
+        )
+
     progress_cb(25, f"Installing {', '.join(packages)}...")
+    cnw = 0x08000000 if sys.platform == 'win32' else 0
     cmd = [sys.executable, '-m', 'pip', 'install', '--no-input', *packages]
     proc = subprocess.Popen(
         cmd,
@@ -71,6 +79,7 @@ def _default_pip_runner(
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        creationflags=cnw,
     )
     output_lines: List[str] = []
     pct = 28

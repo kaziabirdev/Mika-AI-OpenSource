@@ -26,7 +26,8 @@ from typing import Any, Dict, Optional
 import requests
 
 CREATE_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
-HUD_API_BASE = os.environ.get("MIKA_HUD_API_BASE", "http://127.0.0.1:5000").rstrip("/")
+_DEFAULT_PORT = os.environ.get("MIKA_PORT", "5000").strip() or "5000"
+HUD_API_BASE = os.environ.get("MIKA_HUD_API_BASE", f"http://127.0.0.1:{_DEFAULT_PORT}").rstrip("/")
 _HUD_SCRIPT_PATH = Path(__file__).resolve()
 
 _HUD_LOCK = threading.RLock()
@@ -123,14 +124,22 @@ def start_desktop_hud(api_base: str = HUD_API_BASE) -> Dict[str, Any]:
             }
 
         env = dict(os.environ)
-        env["MIKA_HUD_API_BASE"] = api_base.rstrip("/")
-        cmd = [sys.executable, str(_HUD_SCRIPT_PATH)]
+        resolved_base = (api_base or f"http://127.0.0.1:{os.environ.get('MIKA_PORT', '5000')}").rstrip("/")
+        env["MIKA_HUD_API_BASE"] = resolved_base
+        if getattr(sys, "frozen", False):
+            from core.paths import get_app_data_dir
+
+            cmd = [sys.executable, "--desktop-hud"]
+            hud_cwd = str(get_app_data_dir(ensure=True))
+        else:
+            cmd = [sys.executable, str(_HUD_SCRIPT_PATH)]
+            hud_cwd = str(_HUD_SCRIPT_PATH.parent)
         popen_kwargs: Dict[str, Any] = {
             "env": env,
             "stdin": subprocess.DEVNULL,
             "stdout": subprocess.DEVNULL,
             "stderr": subprocess.DEVNULL,
-            "cwd": str(_HUD_SCRIPT_PATH.parent),
+            "cwd": hud_cwd,
         }
         if sys.platform == "win32":
             popen_kwargs["creationflags"] = CREATE_NO_WINDOW | getattr(subprocess, "DETACHED_PROCESS", 0)

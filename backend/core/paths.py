@@ -135,8 +135,26 @@ def get_resource_path(*parts: str) -> Path:
 
 
 def get_frontend_build_dir() -> Path:
-    return get_resource_path("frontend", "build")
+    build_dir = get_resource_path("frontend", "build")
+    if build_dir.is_dir():
+        return build_dir
+    dist_dir = get_resource_path("frontend", "dist")
+    if dist_dir.is_dir():
+        return dist_dir
+    return build_dir
 
 
 def get_frontend_static_dir() -> Path:
-    return get_frontend_build_dir() / "static"
+    build_dir = get_frontend_build_dir()
+    static_sub = build_dir / "static"
+    if static_sub.is_dir():
+        return static_sub
+    return build_dir
+
+
+def get_templates_dir() -> Path:
+    return get_resource_path("backend", "templates")
+
+
+def get_backend_static_dir() -> Path:
+    return get_resource_path("backend", "static")

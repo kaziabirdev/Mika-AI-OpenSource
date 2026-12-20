@@ -97,15 +97,24 @@ def find_llm_model_path(model_id):
         f"{model_id}-Q4_K_M.gguf"
     ])
 
+    from core.paths import get_app_data_dir, get_custom_models_dir, get_models_root_dir
+
     backend_root = Path(BACKEND_DIR)
+    app_data_root = get_app_data_dir(ensure=False)
     search_dirs = [
         Path(get_models_dir()),
         Path(LLM_MODELS_DIR),
-        backend_root,
-        backend_root / "models",
-        backend_root / "models" / "custom",
-        backend_root / "dist" / "MikaAI",
+        get_models_root_dir(ensure=False),
+        get_custom_models_dir(ensure=False),
+        app_data_root,
     ]
+    if not getattr(sys, "frozen", False):
+        search_dirs.extend([
+            backend_root,
+            backend_root / "models",
+            backend_root / "models" / "custom",
+            backend_root / "dist" / "MikaAI",
+        ])
 
     for s_dir in search_dirs:
         if not s_dir.is_dir():

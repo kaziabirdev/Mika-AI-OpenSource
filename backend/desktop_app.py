@@ -22,7 +22,8 @@ DEFAULT_PREFERRED_PORT = 5000
 
 # Ensure backend modules resolve both in development and in a frozen build.
 if getattr(sys, "frozen", False):
-    RUNTIME_DIR = os.path.dirname(os.path.abspath(sys.executable))
+    os.environ.setdefault("MIKA_USE_USER_DATA", "1")
+    RUNTIME_DIR = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(sys.executable))
 else:
     RUNTIME_DIR = os.path.dirname(os.path.abspath(__file__))
 

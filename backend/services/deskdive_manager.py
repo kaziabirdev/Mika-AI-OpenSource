@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
-from core.paths import get_backend_dir, get_bin_dir
+from core.paths import get_backend_dir, get_bin_dir, get_resource_path
 
 BACKEND_DIR = str(get_backend_dir())
 BIN_DIR = str(get_bin_dir(ensure=False))
@@ -48,10 +48,14 @@ def get_target_triple_hint() -> str:
 
 
 def get_deskdive_binary_path() -> Optional[str]:
-    """Return `backend/bin/<binary_name>` if present, else `shutil.which('deskdive')`."""
-    local_path = os.path.join(BIN_DIR, get_binary_name())
+    """Return user/bundled `bin/<binary_name>` if present, else `shutil.which('deskdive')`."""
+    bin_name = get_binary_name()
+    local_path = os.path.join(BIN_DIR, bin_name)
     if os.path.isfile(local_path):
         return local_path
+    bundled_path = str(get_resource_path("backend", "bin", bin_name))
+    if os.path.isfile(bundled_path):
+        return bundled_path
     return shutil.which('deskdive')
 
 

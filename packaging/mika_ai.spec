@@ -8,6 +8,7 @@ data directories (`~/.local/share/MikaAI`, `%LOCALAPPDATA%\\MikaAI`,
 """
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -16,17 +17,25 @@ from PyInstaller.utils.hooks import (
     collect_data_files,
     collect_dynamic_libs,
     collect_submodules,
+    copy_metadata,
 )
 
 REPO_ROOT = Path(SPECPATH).resolve().parent
 BACKEND_DIR = REPO_ROOT / "backend"
 FRONTEND_BUILD = REPO_ROOT / "frontend" / "build"
+FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
+
+# Ensure backend/ is on sys.path while evaluating the spec so collect_submodules() succeeds
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
 
 # Collect bundled read-only data directories (strictly excluding data/, models/, venv/, node_modules/)
 datas = []
 binaries = []
 if FRONTEND_BUILD.is_dir():
     datas.append((str(FRONTEND_BUILD), "frontend/build"))
+elif FRONTEND_DIST.is_dir():
+    datas.append((str(FRONTEND_DIST), "frontend/build"))
 
 templates_dir = BACKEND_DIR / "templates"
 if templates_dir.is_dir():
@@ -36,8 +45,13 @@ catalogs_dir = BACKEND_DIR / "catalogs"
 if catalogs_dir.is_dir():
     datas.append((str(catalogs_dir), "backend/catalogs"))
 
+logo_file = BACKEND_DIR / "logo.png"
+if logo_file.is_file():
+    datas.append((str(logo_file), "backend"))
+
+# Only bundle backend/bin when explicitly requested (runtime tools download on demand into user data dir)
 bin_dir = BACKEND_DIR / "bin"
-if bin_dir.is_dir() and any(bin_dir.iterdir()):
+if os.environ.get("MIKA_BUNDLE_BIN", "").strip() == "1" and bin_dir.is_dir() and any(bin_dir.iterdir()):
     datas.append((str(bin_dir), "backend/bin"))
 
 hiddenimports = [
@@ -48,6 +62,12 @@ hiddenimports = [
     "sqlite3",
     "unittest",
     "unittest.mock",
+    "runpy",
+    "csv",
+    "statistics",
+    "decimal",
+    "fractions",
+    "certifi",
     "webview",
     "tkinter",
     "tkinter.ttk",
@@ -56,6 +76,11 @@ hiddenimports = [
     "PyPDF2",
     "huggingface_hub",
     "PIL",
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "matplotlib.backends.backend_agg",
+    "ddgs",
     "llama_cpp",
     "core.paths",
     "config",
@@ -113,11 +138,45 @@ def _collect_pkg(pkg_name: str, full: bool = True) -> None:
 
 # Bundle native shared libraries & runtime data for core + optional packages
 # (without pulling in CUDA/NVIDIA bloat).
-for _pkg in ("llama_cpp", "webview", "faster_whisper", "ctranslate2", "onnxruntime", "tiktoken"):
+for _pkg in (
+    "llama_cpp",
+    "webview",
+    "ddgs",
+    "kernels",
+    "faster_whisper",
+    "ctranslate2",
+    "onnxruntime",
+    "tiktoken",
+):
     _collect_pkg(_pkg, full=True)
 
-for _pkg in ("certifi", "imageio_ffmpeg", "PIL"):
+for _pkg in (
+    "certifi",
+    "primp",
+    "imageio_ffmpeg",
+    "PIL",
+    "diffusers",
+    "huggingface_hub",
+    "tzdata",
+):
     _collect_pkg(_pkg, full=False)
+
+for _meta_pkg in (
+    "torch",
+    "transformers",
+    "diffusers",
+    "accelerate",
+    "safetensors",
+    "huggingface_hub",
+    "kernels",
+    "tokenizers",
+    "imageio",
+    "requests",
+):
+    try:
+        datas.extend(copy_metadata(_meta_pkg))
+    except Exception:
+        pass
 
 # Belt-and-suspenders: explicitly ensure llama_cpp/lib native libraries & shaders
 # (libllama.dylib/.so, llama.dll, libggml*, libmtmd*, ggml-metal.metal) are bundled.
