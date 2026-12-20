@@ -31,13 +31,13 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 ::selection {
-  background-color: rgba(16, 185, 129, 0.22);
-  color: #064e3b;
+  background-color: var(--mika-accent-soft);
+  color: var(--mika-accent-text);
 }
 
 html.dark ::selection {
-  background-color: rgba(16, 185, 129, 0.30);
-  color: #ecfdf5;
+  background-color: var(--mika-accent-soft);
+  color: var(--mika-accent-text);
 }
 
 /* =====================================================================
@@ -46,13 +46,13 @@ html.dark ::selection {
 :root {
   --mika-scrollbar-thumb: rgba(100, 116, 139, 0.06);
   --mika-scrollbar-thumb-hover: rgba(100, 116, 139, 0.36);
-  --mika-scrollbar-thumb-active: rgba(16, 185, 129, 0.52);
+  --mika-scrollbar-thumb-active: var(--mika-accent-ring);
 }
 
 html.dark {
   --mika-scrollbar-thumb: rgba(148, 163, 184, 0.05);
   --mika-scrollbar-thumb-hover: rgba(148, 163, 184, 0.32);
-  --mika-scrollbar-thumb-active: rgba(52, 211, 153, 0.48);
+  --mika-scrollbar-thumb-active: var(--mika-accent-ring);
 }
 
 * {
@@ -582,4 +582,105 @@ html.dark .chat-scroll:hover::-webkit-scrollbar-thumb {
 
 .mika-model-scroll:hover::-webkit-scrollbar-thumb {
   background-color: rgba(100, 116, 139, 0.3);
+}
+
+/* =====================================================================
+   Accent-Aware Utility Helpers
+   ===================================================================== */
+.mika-accent-bg {
+  background-color: var(--mika-accent) !important;
+}
+.mika-accent-soft {
+  background-color: var(--mika-accent-soft) !important;
+  color: var(--mika-accent-text) !important;
+  border-color: var(--mika-accent-border) !important;
+}
+.mika-accent-text {
+  color: var(--mika-accent-text) !important;
+}
+.mika-composer-shell:focus-within {
+  border-color: var(--mika-accent-border) !important;
+  box-shadow: 0 0 0 3px var(--mika-accent-soft), var(--shadow-md) !important;
+}
+
+/* =====================================================================
+   Full-Window Violet Privacy Mode (Temporary Chat)
+   Overrides active accent temporarily and restores automatically on exit.
+   ===================================================================== */
+.mika-temp-chat,
+[data-temp-chat="true"] {
+  --mika-accent: #7c3aed;
+  --mika-accent-strong: #6d28d9;
+  --mika-accent-soft: rgba(124, 58, 237, 0.14);
+  --mika-accent-border: rgba(124, 58, 237, 0.40);
+  --mika-accent-text: #6d28d9;
+  --mika-accent-ring: rgba(124, 58, 237, 0.42);
+  --color-primary: #7c3aed;
+  --color-primary-hover: #6d28d9;
+  --color-primary-soft: rgba(124, 58, 237, 0.14);
+  --color-primary-ring: rgba(124, 58, 237, 0.42);
+  --color-bg: #f5f3ff;
+  --color-sidebar-bg: #ede9fe;
+  --color-surface: #ece6fe;
+  --color-elevated: #faf8ff;
+  background-color: #f5f3ff !important;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.mika-temp-chat .mika-main-canvas {
+  background-color: rgba(245, 243, 255, 0.92) !important;
+}
+
+.mika-temp-chat aside {
+  background-color: #ede9fe !important;
+  border-color: rgba(124, 58, 237, 0.22) !important;
+}
+
+.mika-temp-chat header {
+  background-color: rgba(245, 243, 255, 0.88) !important;
+  border-color: rgba(124, 58, 237, 0.22) !important;
+}
+
+.mika-temp-chat .mika-composer-shell {
+  border-color: rgba(124, 58, 237, 0.45) !important;
+  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.12), 0 8px 28px -8px rgba(124, 58, 237, 0.22) !important;
+}
+
+html.dark .mika-temp-chat,
+html.dark [data-temp-chat="true"] {
+  --mika-accent: #8b5cf6;
+  --mika-accent-strong: #a78bfa;
+  --mika-accent-soft: rgba(139, 92, 246, 0.20);
+  --mika-accent-border: rgba(139, 92, 246, 0.45);
+  --mika-accent-text: #c4b5fd;
+  --mika-accent-ring: rgba(139, 92, 246, 0.48);
+  --color-primary: #8b5cf6;
+  --color-primary-hover: #a78bfa;
+  --color-primary-soft: rgba(139, 92, 246, 0.20);
+  --color-primary-ring: rgba(139, 92, 246, 0.48);
+  --color-bg: #141024;
+  --color-sidebar-bg: #1c1533;
+  --color-surface: #1f1738;
+  --color-elevated: #261d45;
+  background-color: #141024 !important;
+}
+
+html.dark .mika-temp-chat .mika-main-canvas {
+  background-color: rgba(20, 16, 36, 0.94) !important;
+}
+
+html.dark .mika-temp-chat aside {
+  background-color: #1c1533 !important;
+  border-color: rgba(139, 92, 246, 0.28) !important;
+}
+
+html.dark .mika-temp-chat header {
+  background-color: rgba(20, 16, 36, 0.90) !important;
+  border-color: rgba(139, 92, 246, 0.28) !important;
+}
+
+html.dark .mika-temp-chat .mika-composer-shell {
+  background-color: #1c1533 !important;
+  border-color: rgba(139, 92, 246, 0.50) !important;
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.16), 0 10px 32px -8px rgba(139, 92, 246, 0.30) !important;
 }

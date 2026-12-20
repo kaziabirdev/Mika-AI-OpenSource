@@ -266,7 +266,7 @@ export default function SidebarChatList({
         if (moveSubmenuState) setMoveSubmenuState(null);
         if (projectMenuState) setProjectMenuState(null);
       }}
-      className="flex-1 overflow-y-auto px-2.5 pt-1 pb-4 space-y-3 flex flex-col [mask-image:linear-gradient(to_bottom,black_94%,transparent_100%)]"
+      className="flex-1 overflow-y-auto px-2.5 pt-1 pb-6 space-y-3 flex flex-col [mask-image:linear-gradient(to_bottom,black_95%,transparent_100%)]"
     >
       {studiosSection}
       {filteredChats.length === 0 && projectGroups.length === 0 ? (
@@ -459,7 +459,7 @@ export default function SidebarChatList({
             });
 
             return (
-              <nav aria-label="Recent chats" className="space-y-3">
+              <nav aria-label="Recent chats" className="space-y-3 pb-4">
                 {Array.from(groups.entries()).map(([groupLabel, groupChats]) => (
                   <div key={groupLabel} className="space-y-0.5">
                     <div className="px-2 text-[11.5px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">

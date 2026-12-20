@@ -14,7 +14,12 @@ import ChatComposer from './components/ChatComposer';
 import ChatArea from './components/ChatArea';
 import CompareView from './components/chat/CompareView';
 import Header from './components/Header';
-import { Mascot } from 'page-mascot';
+import {
+  MascotRenderer,
+  applyAccentThemeToDom,
+  getStoredAccentTheme,
+  getStoredMascotConfig
+} from './components/welcome/MascotRegistry';
 import MediaLibrary, { extractMediaAssets } from './components/MediaLibrary';
 import SkillsHub, { loadEnabledTools } from './components/SkillsHub';
 import ScheduledTasks from './components/ScheduledTasks';
@@ -564,6 +569,16 @@ function App() {
       return true;
     }
   });
+  const [mascotConfig, setMascotConfig] = useState(() => getStoredMascotConfig());
+
+  useEffect(() => {
+    applyAccentThemeToDom(getStoredAccentTheme());
+    const onMascotChange = (e) => {
+      setMascotConfig(e?.detail || getStoredMascotConfig());
+    };
+    window.addEventListener('mika_mascot_change', onMascotChange);
+    return () => window.removeEventListener('mika_mascot_change', onMascotChange);
+  }, []);
 
   useEffect(() => {
     const handleToggle = (e) => {
@@ -687,7 +702,8 @@ function App() {
 
   return (
     <div
-      className="flex h-[100dvh] w-full font-sans text-gray-900 dark:text-[#e6edf3] bg-white dark:bg-[#0B0F19] overflow-hidden text-sm relative"
+      data-temp-chat={chat.isTemporaryMode ? 'true' : undefined}
+      className={`flex h-[100dvh] w-full font-sans text-gray-900 dark:text-[#e6edf3] bg-white dark:bg-[#0B0F19] overflow-hidden text-sm relative transition-colors duration-200 ${chat.isTemporaryMode ? 'mika-temp-chat' : ''}`}
       style={{
         backgroundImage: currentWallpaper ? `url(${currentWallpaper})` : undefined,
         backgroundSize: 'cover',
@@ -781,7 +797,7 @@ function App() {
         activeLlmModel={models.activeLlmModel}
       />
 
-      <div className={`flex-1 flex flex-col h-full min-h-0 min-w-0 overflow-hidden relative z-10 transition-colors duration-200 ${currentWallpaper ? 'bg-transparent text-gray-900 dark:text-[#e6edf3]' : 'bg-white dark:bg-[#0B0F19] text-gray-900 dark:text-[#e6edf3]'}`}>
+      <div className={`mika-main-canvas flex-1 flex flex-col h-full min-h-0 min-w-0 overflow-hidden relative z-10 transition-colors duration-200 ${currentWallpaper ? 'bg-transparent text-gray-900 dark:text-[#e6edf3]' : 'bg-white dark:bg-[#0B0F19] text-gray-900 dark:text-[#e6edf3]'}`}>
         <Header
           sidebarOpen={sidebarOpen}
           setSidebarOpen={setSidebarOpen}
@@ -1001,6 +1017,10 @@ function App() {
                   userName={userName}
                   isTemporaryMode={chat.isTemporaryMode}
                   isBrowserPanelOpen={browser.isLiveBrowserOpen || Boolean(activeArtifact)}
+                  onOpenMascotPicker={() => {
+                    setSettingsTab('General');
+                    setIsSettingsOpen(true);
+                  }}
                   onSwitchModelAndRetry={handleSwitchModelAndRetryChat}
                   onOpenArtifact={(artifact) => {
                     browser.setIsLiveBrowserOpen(false);
@@ -1142,13 +1162,11 @@ function App() {
                 <div className={`overflow-visible mascot-container transition-transform duration-200 group-hover:scale-105 ${
                   isDarkMode ? 'drop-shadow-[0_4px_12px_rgba(0,0,0,0.55)]' : 'drop-shadow-[0_2px_8px_rgba(0,0,0,0.15)]'
                 }`}>
-                  <Mascot
-                    key={isDarkMode ? 'companion-mascot-dark' : 'companion-mascot-light'}
+                  <MascotRenderer
+                    mascotId={mascotConfig.id}
+                    customDataUrl={mascotConfig.customDataUrl}
                     size={40}
-                    directions={isDarkMode ? "/mascots/tv-directions-dark.webp" : "/mascots/tv-directions.webp"}
-                    reactions={isDarkMode ? "/mascots/tv-reactions-dark.webp" : "/mascots/tv-reactions.webp"}
-                    className="mascot-crisp cursor-pointer select-none"
-                    label="Mika companion"
+                    isDarkMode={isDarkMode}
                   />
                 </div>
 

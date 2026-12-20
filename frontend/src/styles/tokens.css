@@ -1,7 +1,7 @@
 /* =====================================================================
    Mika AI Design System Tokens
    Strict 8px spacing scale, 3-tier color system, semantic colors,
-   type scale (12/14/16/20/28/36px), and unified border-radius tokens.
+   multi-theme accent presets, and unified border-radius tokens.
    ===================================================================== */
 
 :root {
@@ -50,14 +50,22 @@
   --color-surface: #f4f5f7;
   --color-elevated: #ffffff;
 
+  /* Multi-Theme Accent Tokens (Default: Emerald) */
+  --mika-accent: #10b981;
+  --mika-accent-strong: #059669;
+  --mika-accent-soft: rgba(16, 185, 129, 0.12);
+  --mika-accent-border: rgba(16, 185, 129, 0.35);
+  --mika-accent-text: #047857;
+  --mika-accent-ring: rgba(16, 185, 129, 0.38);
+
   /* Semantic Colors (Light) */
   --color-text: #0f172a;
   --color-text-secondary: #475569;
   --color-text-muted: #64748b;
-  --color-primary: #10b981;
-  --color-primary-hover: #059669;
-  --color-primary-soft: rgba(16, 185, 129, 0.12);
-  --color-primary-ring: rgba(16, 185, 129, 0.40);
+  --color-primary: var(--mika-accent);
+  --color-primary-hover: var(--mika-accent-strong);
+  --color-primary-soft: var(--mika-accent-soft);
+  --color-primary-ring: var(--mika-accent-ring);
   --color-muted: #94a3b8;
   --color-border: rgba(0, 0, 0, 0.07);
   --color-border-strong: rgba(0, 0, 0, 0.12);
@@ -81,9 +89,6 @@
   --mika-text-primary: var(--color-text);
   --mika-text-secondary: var(--color-text-secondary);
   --mika-text-muted: var(--color-text-muted);
-  --mika-accent: var(--color-primary);
-  --mika-accent-strong: var(--color-primary-hover);
-  --mika-accent-soft: var(--color-primary-soft);
   --mika-shadow-sm: var(--shadow-sm);
   --mika-shadow-md: var(--shadow-md);
   --mika-radius-md: var(--radius-card);
@@ -99,14 +104,22 @@ html.dark {
   --color-surface: #181c26;
   --color-elevated: #1f2430;
 
+  /* Default Emerald Dark Accent */
+  --mika-accent: #10b981;
+  --mika-accent-strong: #34d399;
+  --mika-accent-soft: rgba(16, 185, 129, 0.16);
+  --mika-accent-border: rgba(52, 211, 153, 0.35);
+  --mika-accent-text: #6ee7b7;
+  --mika-accent-ring: rgba(16, 185, 129, 0.42);
+
   /* Semantic Colors (Dark) */
   --color-text: #eef2f6;
   --color-text-secondary: #a1aab8;
   --color-text-muted: #7b8494;
-  --color-primary: #10b981;
-  --color-primary-hover: #34d399;
-  --color-primary-soft: rgba(16, 185, 129, 0.16);
-  --color-primary-ring: rgba(16, 185, 129, 0.40);
+  --color-primary: var(--mika-accent);
+  --color-primary-hover: var(--mika-accent-strong);
+  --color-primary-soft: var(--mika-accent-soft);
+  --color-primary-ring: var(--mika-accent-ring);
   --color-muted: #64748b;
   --color-border: rgba(255, 255, 255, 0.08);
   --color-border-strong: rgba(255, 255, 255, 0.14);
@@ -120,4 +133,92 @@ html.dark {
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.32);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
   --shadow-scroll: 0 1px 0 var(--color-border), 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+/* =====================================================================
+   Curated 6-Preset Accent Themes (Light & Dark)
+   ===================================================================== */
+html[data-accent="ocean"] {
+  --mika-accent: #2563eb;
+  --mika-accent-strong: #1d4ed8;
+  --mika-accent-soft: rgba(37, 99, 235, 0.12);
+  --mika-accent-border: rgba(37, 99, 235, 0.34);
+  --mika-accent-text: #1d4ed8;
+  --mika-accent-ring: rgba(37, 99, 235, 0.38);
+}
+html.dark[data-accent="ocean"] {
+  --mika-accent: #3b82f6;
+  --mika-accent-strong: #60a5fa;
+  --mika-accent-soft: rgba(59, 130, 246, 0.18);
+  --mika-accent-border: rgba(96, 165, 250, 0.38);
+  --mika-accent-text: #93c5fd;
+  --mika-accent-ring: rgba(59, 130, 246, 0.44);
+}
+
+html[data-accent="violet"] {
+  --mika-accent: #7c3aed;
+  --mika-accent-strong: #6d28d9;
+  --mika-accent-soft: rgba(124, 58, 237, 0.12);
+  --mika-accent-border: rgba(124, 58, 237, 0.34);
+  --mika-accent-text: #6d28d9;
+  --mika-accent-ring: rgba(124, 58, 237, 0.38);
+}
+html.dark[data-accent="violet"] {
+  --mika-accent: #8b5cf6;
+  --mika-accent-strong: #a78bfa;
+  --mika-accent-soft: rgba(139, 92, 246, 0.18);
+  --mika-accent-border: rgba(167, 139, 250, 0.38);
+  --mika-accent-text: #c4b5fd;
+  --mika-accent-ring: rgba(139, 92, 246, 0.44);
+}
+
+html[data-accent="rose"] {
+  --mika-accent: #e11d48;
+  --mika-accent-strong: #be123c;
+  --mika-accent-soft: rgba(225, 29, 72, 0.11);
+  --mika-accent-border: rgba(225, 29, 72, 0.32);
+  --mika-accent-text: #be123c;
+  --mika-accent-ring: rgba(225, 29, 72, 0.36);
+}
+html.dark[data-accent="rose"] {
+  --mika-accent: #f43f5e;
+  --mika-accent-strong: #fb7185;
+  --mika-accent-soft: rgba(244, 63, 94, 0.18);
+  --mika-accent-border: rgba(251, 113, 133, 0.38);
+  --mika-accent-text: #fda4af;
+  --mika-accent-ring: rgba(244, 63, 94, 0.44);
+}
+
+html[data-accent="amber"] {
+  --mika-accent: #d97706;
+  --mika-accent-strong: #b45309;
+  --mika-accent-soft: rgba(217, 119, 6, 0.12);
+  --mika-accent-border: rgba(217, 119, 6, 0.34);
+  --mika-accent-text: #b45309;
+  --mika-accent-ring: rgba(217, 119, 6, 0.38);
+}
+html.dark[data-accent="amber"] {
+  --mika-accent: #f59e0b;
+  --mika-accent-strong: #fbbf24;
+  --mika-accent-soft: rgba(245, 158, 11, 0.18);
+  --mika-accent-border: rgba(251, 191, 36, 0.38);
+  --mika-accent-text: #fcd34d;
+  --mika-accent-ring: rgba(245, 158, 11, 0.44);
+}
+
+html[data-accent="slate"] {
+  --mika-accent: #475569;
+  --mika-accent-strong: #334155;
+  --mika-accent-soft: rgba(71, 85, 105, 0.12);
+  --mika-accent-border: rgba(71, 85, 105, 0.32);
+  --mika-accent-text: #334155;
+  --mika-accent-ring: rgba(71, 85, 105, 0.35);
+}
+html.dark[data-accent="slate"] {
+  --mika-accent: #94a3b8;
+  --mika-accent-strong: #cbd5e1;
+  --mika-accent-soft: rgba(148, 163, 184, 0.16);
+  --mika-accent-border: rgba(148, 163, 184, 0.34);
+  --mika-accent-text: #e2e8f0;
+  --mika-accent-ring: rgba(148, 163, 184, 0.40);
 }

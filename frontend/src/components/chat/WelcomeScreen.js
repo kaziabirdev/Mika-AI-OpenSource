@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Mascot } from 'page-mascot';
 import { Image, Globe, FileText, Video, MessageCircleDashed, ArrowRight } from 'lucide-react';
+import { MascotRenderer, getStoredMascotConfig } from '../welcome/MascotRegistry';
 
 const CATEGORY_STARTERS = {
   image: [
@@ -47,11 +47,22 @@ export default function WelcomeScreen({
   setUseWebSearch,
   userName = '',
   isTemporaryMode = false,
+  onOpenMascotPicker = null,
 }) {
   const firstName = String(userName || '').trim().split(/\s+/)[0] || '';
   const greeting = getTimeGreeting();
   const [activeCategory, setActiveCategory] = useState(null);
+  const [mascotConfig, setMascotConfig] = useState(() => getStoredMascotConfig());
   const containerRef = useRef(null);
+
+  useEffect(() => {
+    const onMascotChange = (e) => {
+      if (e?.detail) setMascotConfig(e.detail);
+      else setMascotConfig(getStoredMascotConfig());
+    };
+    window.addEventListener('mika_mascot_change', onMascotChange);
+    return () => window.removeEventListener('mika_mascot_change', onMascotChange);
+  }, []);
 
   useEffect(() => {
     if (!activeCategory) return undefined;
@@ -106,20 +117,23 @@ export default function WelcomeScreen({
   return (
     <div className="flex flex-col items-center justify-center text-center my-auto max-w-[768px] mx-auto w-full px-4 py-6">
       {showMascot && (
-        <div
-          className={`hidden sm:flex justify-center items-center mb-3 animate-mika-float overflow-visible ${
+        <button
+          type="button"
+          onClick={() => onOpenMascotPicker && onOpenMascotPicker()}
+          title="Click to customize mascot"
+          className={`hidden sm:flex justify-center items-center mb-3 animate-mika-float overflow-visible rounded-2xl p-1 transition-transform hover:scale-105 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mika-accent)] ${
             isDarkMode ? 'drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)]' : ''
           }`}
         >
           <div className="flex items-center justify-center overflow-visible">
-            <Mascot
-              key={isDarkMode ? 'mascot-dark' : 'mascot-light'}
+            <MascotRenderer
+              mascotId={mascotConfig.id}
+              customDataUrl={mascotConfig.customDataUrl}
               size={58}
-              directions={isDarkMode ? '/mascots/tv-directions-dark.webp' : '/mascots/tv-directions.webp'}
-              reactions={isDarkMode ? '/mascots/tv-reactions-dark.webp' : '/mascots/tv-reactions.webp'}
+              isDarkMode={isDarkMode}
             />
           </div>
-        </div>
+        </button>
       )}
 
       <h1

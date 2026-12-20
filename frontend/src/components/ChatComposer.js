@@ -987,18 +987,18 @@ export default function ChatComposer({
         {/* Two-Row Composer Card */}
         <div
           ref={composerBoxRef}
-          className={`relative flex flex-col transition-all duration-200 rounded-[24px] overflow-hidden composer-hover-container focus-within:border-emerald-500/50 ${
+          className={`mika-composer-shell relative flex flex-col transition-all duration-200 rounded-[24px] overflow-hidden composer-hover-container ${
             isDragging
-              ? 'border-2 border-dashed border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/35 ring-4 ring-emerald-500/15'
+              ? 'border-2 border-dashed border-[var(--mika-accent)] bg-[var(--mika-accent-soft)] ring-4 ring-[var(--mika-accent-soft)]'
               : hasWallpaper
               ? `bg-white/85 dark:bg-black/50 backdrop-blur-xl shadow-[0_12px_32px_-12px_rgba(15,23,42,0.35)] border ${
                   isInputFocused && !showMenu
-                    ? 'border-emerald-500/80 dark:border-emerald-400/75 ring-4 ring-emerald-500/10'
+                    ? 'border-[var(--mika-accent-border)] ring-4 ring-[var(--mika-accent-soft)]'
                     : 'border-slate-200/80 dark:border-white/15 hover:border-slate-300 dark:hover:border-white/25'
                 }`
               : `bg-white dark:bg-[#11151f] shadow-[0_4px_20px_-6px_rgba(15,23,42,0.10)] dark:shadow-[0_4px_24px_-6px_rgba(0,0,0,0.45)] border ${
                   isInputFocused && !showMenu
-                    ? 'border-emerald-500/80 dark:border-emerald-500/70 ring-4 ring-emerald-500/10'
+                    ? 'border-[var(--mika-accent-border)] ring-4 ring-[var(--mika-accent-soft)]'
                     : 'border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                 }`
           }`}
@@ -1323,10 +1323,16 @@ export default function ChatComposer({
                 }`}
                 title="Tools & slash commands (/slides, /sandbox, /sql, ...)"
               >
-                <Wrench size={13} className={enabledToolCount > 0 || forcedTool ? 'text-emerald-600 dark:text-emerald-400 shrink-0' : 'shrink-0'} />
+                <Wrench size={13} className="shrink-0" style={enabledToolCount > 0 || forcedTool ? { color: 'var(--mika-accent-text)' } : undefined} />
                 <span className="hidden sm:inline">Tools</span>
                 {enabledToolCount > 0 && (
-                  <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 leading-none">
+                  <span
+                    className="inline-flex items-center justify-center leading-none min-w-[18px] h-[18px] px-1 text-[11px] font-semibold rounded-full shrink-0"
+                    style={{
+                      backgroundColor: 'var(--mika-accent-soft)',
+                      color: 'var(--mika-accent-text)'
+                    }}
+                  >
                     {enabledToolCount}
                   </span>
                 )}

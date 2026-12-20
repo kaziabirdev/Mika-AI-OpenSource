@@ -32,6 +32,7 @@ export default function ChatArea({
   userName = '',
   isTemporaryMode = false,
   isBrowserPanelOpen = false,
+  onOpenMascotPicker = null,
   onSwitchModelAndRetry = null,
   onOpenArtifact = null,
   onOpenStudio = null
@@ -110,6 +111,7 @@ export default function ChatArea({
             userName={userName}
             isTemporaryMode={isTemporaryMode}
             isBrowserPanelOpen={isBrowserPanelOpen}
+            onOpenMascotPicker={onOpenMascotPicker}
           />
         </div>
       ) : (
