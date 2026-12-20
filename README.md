@@ -6,6 +6,10 @@
 
 https://github.com/user-attachments/assets/c279586e-db04-46a2-93f5-fc54ddf85384
 
+## 🎬 Product Demo
+
+https://github.com/user-attachments/assets/09116022-75dc-47e6-ab1f-42188af3998e
+
 ## ⬇️ Download Mika AI
 
 | Platform | Package | Download |
