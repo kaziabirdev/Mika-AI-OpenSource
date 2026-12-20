@@ -1,5 +1,6 @@
 import React from 'react';
 import { Mascot } from 'page-mascot';
+import mikaBrandLogo from '../../assets/logo.png';
 
 // =====================================================================
 // CURATED 6-PRESET ACCENT THEMES
@@ -219,6 +220,61 @@ function BuiltinSvgMascot({ id, size = 58 }) {
     default:
       return null;
   }
+}
+
+export const WELCOME_ICON_MODES = [
+  { id: 'mascot', label: 'Mascot', desc: 'Built-in or custom companion' },
+  { id: 'logo', label: 'Mika AI Logo', desc: 'Accent-tinted brand emblem' },
+  { id: 'none', label: 'Minimal', desc: 'Hide center & floating icon' },
+];
+
+export function getStoredWelcomeIconMode() {
+  try {
+    const saved = localStorage.getItem('mika_welcome_icon_mode');
+    if (saved === 'mascot' || saved === 'logo' || saved === 'none') {
+      return saved;
+    }
+    if (localStorage.getItem('mika_show_mascot') === 'false' || localStorage.getItem('hideMascot') === 'true') {
+      return 'none';
+    }
+  } catch {}
+  return 'mascot';
+}
+
+export function saveWelcomeIconMode(mode) {
+  const safeMode = mode === 'logo' || mode === 'none' ? mode : 'mascot';
+  const showFloatingMascot = safeMode === 'mascot';
+  try {
+    localStorage.setItem('mika_welcome_icon_mode', safeMode);
+    localStorage.setItem('mika_show_mascot', String(showFloatingMascot));
+  } catch {}
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('mika_welcome_icon_mode_change', { detail: { mode: safeMode } }));
+    window.dispatchEvent(new CustomEvent('mika_mascot_toggle', { detail: { showMascot: showFloatingMascot } }));
+  }
+  return safeMode;
+}
+
+export function MikaBrandLogoMark({ size = 46 }) {
+  const s = Number(size) || 46;
+  return (
+    <div
+      style={{
+        width: s,
+        height: s,
+        backgroundColor: 'var(--mika-accent-soft, rgba(16, 185, 129, 0.12))',
+        borderColor: 'var(--mika-accent-border, rgba(16, 185, 129, 0.35))',
+        boxShadow: '0 8px 24px -6px var(--mika-accent-ring, rgba(16, 185, 129, 0.35))',
+      }}
+      className="rounded-2xl border-2 p-1 flex items-center justify-center transition-all duration-200 select-none"
+    >
+      <img
+        src={mikaBrandLogo}
+        alt="Mika AI"
+        className="w-full h-full rounded-xl object-cover"
+      />
+    </div>
+  );
 }
 
 export function MascotRenderer({

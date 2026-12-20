@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Image, Globe, FileText, Video, MessageCircleDashed, ArrowRight } from 'lucide-react';
-import { MascotRenderer, getStoredMascotConfig } from '../welcome/MascotRegistry';
+import {
+  MascotRenderer,
+  MikaBrandLogoMark,
+  getStoredMascotConfig,
+  getStoredWelcomeIconMode
+} from '../welcome/MascotRegistry';
 
 const CATEGORY_STARTERS = {
   image: [
@@ -53,6 +58,11 @@ export default function WelcomeScreen({
   const greeting = getTimeGreeting();
   const [activeCategory, setActiveCategory] = useState(null);
   const [mascotConfig, setMascotConfig] = useState(() => getStoredMascotConfig());
+  const [iconMode, setIconMode] = useState(() => {
+    const stored = getStoredWelcomeIconMode();
+    if (!showMascot && stored === 'mascot') return 'none';
+    return stored;
+  });
   const containerRef = useRef(null);
 
   useEffect(() => {
@@ -60,8 +70,16 @@ export default function WelcomeScreen({
       if (e?.detail) setMascotConfig(e.detail);
       else setMascotConfig(getStoredMascotConfig());
     };
+    const onModeChange = (e) => {
+      if (e?.detail?.mode) setIconMode(e.detail.mode);
+      else setIconMode(getStoredWelcomeIconMode());
+    };
     window.addEventListener('mika_mascot_change', onMascotChange);
-    return () => window.removeEventListener('mika_mascot_change', onMascotChange);
+    window.addEventListener('mika_welcome_icon_mode_change', onModeChange);
+    return () => {
+      window.removeEventListener('mika_mascot_change', onMascotChange);
+      window.removeEventListener('mika_welcome_icon_mode_change', onModeChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -116,22 +134,28 @@ export default function WelcomeScreen({
 
   return (
     <div className="flex flex-col items-center justify-center text-center my-auto max-w-[768px] mx-auto w-full px-4 py-6">
-      {showMascot && (
+      {iconMode !== 'none' && (
         <button
           type="button"
           onClick={() => onOpenMascotPicker && onOpenMascotPicker()}
-          title="Click to customize mascot"
-          className={`hidden sm:flex justify-center items-center mb-3 animate-mika-float overflow-visible rounded-2xl p-1 transition-transform hover:scale-105 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mika-accent)] ${
+          title={iconMode === 'logo' ? 'Click to customize welcome icon' : 'Click to customize mascot'}
+          className={`hidden sm:flex justify-center items-center mb-3 ${
+            iconMode === 'mascot' ? 'animate-mika-float' : ''
+          } overflow-visible rounded-2xl p-1 transition-transform hover:scale-105 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--mika-accent)] ${
             isDarkMode ? 'drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)]' : ''
           }`}
         >
           <div className="flex items-center justify-center overflow-visible">
-            <MascotRenderer
-              mascotId={mascotConfig.id}
-              customDataUrl={mascotConfig.customDataUrl}
-              size={58}
-              isDarkMode={isDarkMode}
-            />
+            {iconMode === 'logo' ? (
+              <MikaBrandLogoMark size={48} />
+            ) : (
+              <MascotRenderer
+                mascotId={mascotConfig.id}
+                customDataUrl={mascotConfig.customDataUrl}
+                size={58}
+                isDarkMode={isDarkMode}
+              />
+            )}
           </div>
         </button>
       )}
