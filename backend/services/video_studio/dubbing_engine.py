@@ -3,6 +3,9 @@
 import os
 import shutil
 import subprocess
+import sys
+
+_CREATE_NO_WINDOW = 0x08000000 if sys.platform == 'win32' else 0
 import tempfile
 import uuid
 import wave
@@ -122,6 +125,7 @@ def synthesize_and_mux_dubbing(
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 timeout=180,
+                creationflags=_CREATE_NO_WINDOW,
             )
             if proc.returncode == 0 and os.path.isfile(dest_mp4) and os.path.getsize(dest_mp4) > 0:
                 return {'dubbed_filename': out_mp4, 'dubbed_format': 'mp4', 'tts_engine': used_engine}
@@ -134,6 +138,7 @@ def synthesize_and_mux_dubbing(
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 timeout=120,
+                creationflags=_CREATE_NO_WINDOW,
             )
             if proc.returncode == 0 and os.path.isfile(dest_mp3) and os.path.getsize(dest_mp3) > 0:
                 return {'dubbed_filename': out_mp3, 'dubbed_format': 'mp3', 'tts_engine': used_engine}

@@ -4,6 +4,9 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+
+_CREATE_NO_WINDOW = 0x08000000 if sys.platform == 'win32' else 0
 from typing import Any, Dict, List, Optional
 
 from PIL import Image
@@ -73,6 +76,7 @@ def encode_frames_to_video(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             timeout=90,
+            creationflags=_CREATE_NO_WINDOW,
         )
         if proc.returncode == 0 and os.path.exists(out_path) and os.path.getsize(out_path) > 0:
             return {

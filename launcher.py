@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Cross-platform Native Desktop App Launcher for Mika AI (Linux, Windows, macOS).
+
+Launches Mika AI in its own dedicated desktop window (no browser address bar or tabs):
+1. Starts the local Flask backend on `127.0.0.1` (default port 5000, auto-picking
+   a free loopback port if 5000 is busy) in a managed background thread.
+2. Waits until `GET /api/llm/models` responds healthy (`HTTP 200`).
+3. Opens a native `1280x840` (min `960x640`, resizable) window titled "Mika AI"
+   via `pywebview`, falling back gracefully to Chromium/Chrome/Brave/Edge `--app=`
+   mode (or system browser as last resort) if native WebView bindings are missing.
+4. On window close, cleanly shuts down the backend server, DeskDive, and any
+   running Floating Desktop HUD subprocess so zero orphan processes remain.
+
+Pass `--headless-check` to run a fast self-test (boot Flask, verify `/api/llm/models`
+returns HTTP 200 and `get_app_data_dir()` resolves cleanly, then exit 0).
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+import webbrowser
+from pathlib import Path
+from typing import Optional
+
+# Ensure `backend/` is importable whether launched from repo root or PyInstaller bundle
+if getattr(sys, "frozen", False):
+    _BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    _BACKEND_DIR = _BASE_DIR / "backend" if (_BASE_DIR / "backend").is_dir() else _BASE_DIR
+else:
+    _BASE_DIR = Path(__file__).resolve().parent
+    _BACKEND_DIR = _BASE_DIR / "backend"
+
+if str(_BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(_BACKEND_DIR))
+
+CREATE_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+
+
+def _is_port_free(host: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind((host, port))
+            return True
+        except OSError:
+            return False
+
+
+def _pick_loopback_port(preferred: int = 5000, host: str = "127.0.0.1") -> int:
+    if _is_port_free(host, preferred):
+        return preferred
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind((host, 0))
+        return int(s.getsockname()[1])
+
+
+def _wait_for_backend(url: str, timeout_sec: float = 25.0) -> bool:
+    deadline = time.monotonic() + timeout_sec
+    health_url = f"{url.rstrip('/')}/api/llm/models"
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(health_url, timeout=2.5) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            pass
+        time.sleep(0.25)
+    return False
+
+
+def _find_chromium_app_browser() -> Optional[str]:
+    candidates = [
+        "google-chrome",
+        "google-chrome-stable",
+        "chromium",
+        "chromium-browser",
+        "brave-browser",
+        "microsoft-edge",
+        "msedge",
+    ]
+    for name in candidates:
+        found = shutil.which(name)
+        if found:
+            return found
+
+    if sys.platform == "win32":
+        win_paths = [
+            Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+            Path(os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)")) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+            Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "Google" / "Chrome" / "Application" / "chrome.exe",
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Chrome" / "Application" / "chrome.exe",
+            Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "BraveSoftware" / "Brave-Browser" / "Application" / "brave.exe",
+        ]
+        for p in win_paths:
+            if p.is_file():
+                return str(p)
+    elif sys.platform == "darwin":
+        mac_paths = [
+            Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+            Path("/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"),
+            Path("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
+        ]
+        for p in mac_paths:
+            if p.is_file():
+                return str(p)
+    return None
+
+
+def _launch_desktop_window(url: str) -> None:
+    """Open Mika AI in a native pywebview window, with `--app=` browser fallback."""
+    try:
+        import webview  # type: ignore
+
+        webview.create_window(
+            title="Mika AI",
+            url=url,
+            width=1280,
+            height=840,
+            min_size=(960, 640),
+            resizable=True,
+        )
+        webview.start(debug=False)
+        return
+    except Exception as exc:
+        print(f"Notice: pywebview native window unavailable ({exc}); using standalone app-window fallback.")
+
+    browser_exe = _find_chromium_app_browser()
+    if browser_exe:
+        cmd = [
+            browser_exe,
+            f"--app={url}",
+            "--window-size=1280,840",
+            "--no-first-run",
+        ]
+        popen_kw = {
+            "stdin": subprocess.DEVNULL,
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
+        if sys.platform == "win32":
+            popen_kw["creationflags"] = CREATE_NO_WINDOW
+        proc = subprocess.Popen(cmd, **popen_kw)
+        try:
+            proc.wait()
+        except KeyboardInterrupt:
+            proc.terminate()
+        return
+
+    webbrowser.open(url)
+    print(f"Mika AI running at {url}. Press Ctrl+C to quit.")
+    try:
+        while True:
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        pass
+
+
+def _cleanup_subprocesses() -> None:
+    try:
+        from services.desktop_hud import stop_desktop_hud
+        stop_desktop_hud()
+    except Exception:
+        pass
+    try:
+        from services.deskdive_manager import deskdive_client
+        deskdive_client.stop_session()
+    except Exception:
+        pass
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Mika AI Native Desktop Launcher")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("MIKA_PORT", "5000")), help="Preferred loopback port (default: 5000)")
+    parser.add_argument("--headless-check", action="store_true", help="Boot Flask, verify /api/llm/models HTTP 200 and paths, then exit cleanly")
+    args = parser.parse_args()
+
+    os.environ["MIKA_NO_BROWSER_POPUP"] = "1"
+    host = "127.0.0.1"
+    port = _pick_loopback_port(preferred=args.port, host=host)
+    os.environ["MIKA_HOST"] = host
+    os.environ["MIKA_PORT"] = str(port)
+    url = f"http://{host}:{port}"
+
+    from core.paths import get_app_data_dir, get_data_dir, get_models_root_dir, is_packaged_mode
+    from werkzeug.serving import make_server
+    import app as mika_app_module
+
+    app_data_dir = get_app_data_dir(ensure=True)
+    server = make_server(host, port, mika_app_module.app, threaded=True)
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True, name="mika-flask-server")
+    server_thread.start()
+
+    try:
+        ready = _wait_for_backend(url, timeout_sec=25.0)
+        if not ready:
+            print(f"❌ Mika AI backend failed to respond on {url}/api/llm/models", file=sys.stderr)
+            return 1
+
+        if args.headless_check:
+            print(f"OK headless-check: {url}/api/llm/models -> HTTP 200")
+            print(f"  packaged_mode: {is_packaged_mode()}")
+            print(f"  app_data_dir:  {app_data_dir}")
+            print(f"  data_dir:      {get_data_dir(ensure=False)}")
+            print(f"  models_dir:    {get_models_root_dir(ensure=False)}")
+            return 0
+
+        _launch_desktop_window(url)
+        return 0
+    finally:
+        _cleanup_subprocesses()
+        try:
+            server.shutdown()
+            server.server_close()
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

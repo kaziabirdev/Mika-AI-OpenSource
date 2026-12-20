@@ -92,10 +92,8 @@ from services.scheduler_service import start_scheduler
 
 # Serve the React production bundle's compiled JS/CSS from frontend/build/static.
 def _resolve_frontend_static_folder():
-    if getattr(sys, 'frozen', False):
-        base_dir = getattr(sys, '_MEIPASS', None) or os.path.dirname(os.path.abspath(sys.executable))
-        return os.path.join(base_dir, 'frontend', 'build', 'static')
-    return '../frontend/build/static'
+    from core.paths import get_frontend_static_dir
+    return str(get_frontend_static_dir())
 
 # Initialize Flask application
 app = Flask(

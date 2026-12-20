@@ -5,6 +5,9 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+
+_CREATE_NO_WINDOW = 0x08000000 if sys.platform == 'win32' else 0
 import tempfile
 import wave
 from typing import Iterator, Optional, Tuple
@@ -77,6 +80,7 @@ def get_audio_duration(path: str) -> float:
                 capture_output=True,
                 text=True,
                 timeout=15,
+                creationflags=_CREATE_NO_WINDOW,
             )
             if proc.returncode == 0 and proc.stdout.strip():
                 val = float(proc.stdout.strip())
@@ -122,6 +126,7 @@ def managed_audio_prep(input_path: str) -> Iterator[Tuple[str, float]]:
             capture_output=True,
             text=True,
             timeout=120,
+            creationflags=_CREATE_NO_WINDOW,
         )
         if proc.returncode == 0 and os.path.exists(out_wav) and os.path.getsize(out_wav) > 0:
             if duration_sec <= 0.0:

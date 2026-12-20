@@ -6,6 +6,9 @@ import json
 import os
 import shutil
 import subprocess
+import sys
+
+_CREATE_NO_WINDOW = 0x08000000 if sys.platform == 'win32' else 0
 import tempfile
 import threading
 from typing import Any, Callable, Dict, List, Optional
@@ -128,7 +131,7 @@ def _transcribe_whisper_cpp(audio_path: str, language: Optional[str]) -> Dict[st
         cmd = [cli, '-f', audio_path, '-oj', '-of', out_prefix]
         if language and language.strip().lower() not in ('', 'auto'):
             cmd.extend(['-l', language.strip().lower()])
-        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300, creationflags=_CREATE_NO_WINDOW)
         if proc.returncode != 0:
             raise RuntimeError(proc.stderr.strip() or f'whisper CLI exited with code {proc.returncode}')
 

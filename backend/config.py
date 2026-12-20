@@ -32,19 +32,24 @@ from services.cloud_client import (
 )
 
 # =====================================================================
-# PATH CONFIGURATION
+# PATH CONFIGURATION (CROSS-PLATFORM VIA backend/core/paths.py)
 # =====================================================================
-BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
-MODELS_DIR = os.path.join(BACKEND_DIR, "models")
-CUSTOM_MODELS_DIR = os.path.join(MODELS_DIR, "custom")
-LLM_MODELS_DIR = os.path.join(BACKEND_DIR, "models", "llm")
-DATA_DIR = os.path.join(BACKEND_DIR, "data")
-VAULT_FILE = os.path.join(DATA_DIR, ".vault")
+from core.paths import (
+    get_app_data_dir,
+    get_backend_dir,
+    get_custom_models_dir,
+    get_data_dir,
+    get_llm_models_dir,
+    get_models_root_dir,
+    get_resource_path,
+)
 
-os.makedirs(MODELS_DIR, exist_ok=True)
-os.makedirs(CUSTOM_MODELS_DIR, exist_ok=True)
-os.makedirs(LLM_MODELS_DIR, exist_ok=True)
-os.makedirs(DATA_DIR, exist_ok=True)
+BACKEND_DIR = str(get_backend_dir())
+MODELS_DIR = str(get_models_root_dir(ensure=True))
+CUSTOM_MODELS_DIR = str(get_custom_models_dir(ensure=True))
+LLM_MODELS_DIR = str(get_llm_models_dir(ensure=True))
+DATA_DIR = str(get_data_dir(ensure=True))
+VAULT_FILE = str(get_data_dir(ensure=True) / ".vault")
 
 
 # =====================================================================

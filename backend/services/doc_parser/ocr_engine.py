@@ -13,6 +13,9 @@ import io
 import inspect
 import os
 import subprocess
+import sys
+
+_CREATE_NO_WINDOW = 0x08000000 if sys.platform == 'win32' else 0
 import tempfile
 from typing import Any, Callable, Dict, List, Optional
 
@@ -120,6 +123,7 @@ def _ocr_tesseract_cli(raw_bytes: bytes, filename: str) -> str:
             capture_output=True,
             text=True,
             timeout=45,
+            creationflags=_CREATE_NO_WINDOW,
         )
         return str(proc.stdout or '')
     finally:

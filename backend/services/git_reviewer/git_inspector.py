@@ -4,6 +4,9 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+
+_CREATE_NO_WINDOW = 0x08000000 if sys.platform == 'win32' else 0
 from typing import Any, Dict, List, Optional, Tuple
 
 VALID_SCOPES = ('working_tree', 'staged', 'unstaged', 'last_commit')
@@ -22,6 +25,7 @@ def _run_git_readonly(repo_path: str, args: List[str], timeout: int = 10) -> Tup
         encoding='utf-8',
         errors='replace',
         timeout=timeout,
+        creationflags=_CREATE_NO_WINDOW,
     )
     return proc.returncode, proc.stdout, proc.stderr
 
@@ -37,6 +41,7 @@ def get_git_cli_info() -> Dict[str, Any]:
             capture_output=True,
             text=True,
             timeout=5,
+            creationflags=_CREATE_NO_WINDOW,
         )
         ver = (proc.stdout or '').strip() if proc.returncode == 0 else ''
         return {'git_available': bool(ver), 'git_version': ver}
