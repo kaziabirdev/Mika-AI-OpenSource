@@ -10,6 +10,10 @@ https://github.com/user-attachments/assets/c279586e-db04-46a2-93f5-fc54ddf85384
 
 https://github.com/user-attachments/assets/09116022-75dc-47e6-ab1f-42188af3998e
 
+## 🎨 Unleash Your Creativity
+
+https://github.com/user-attachments/assets/a5cfd082-185c-4370-9d46-64ec083280fe
+
 ## ⬇️ Download Mika AI
 
 | Platform | Package | Download |
