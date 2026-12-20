@@ -62,6 +62,13 @@ for pkg in ("routes", "services", "catalogs", "core"):
             pass
 
 excludes = [
+    "nvidia",
+    "triton",
+    "torch.utils.tensorboard",
+    "matplotlib.tests",
+    "scipy.tests",
+    "IPython",
+    "jupyter",
     "pytest",
     "unittest",
     "mypy",

@@ -39,9 +39,10 @@ jobs:
           npm --prefix frontend ci
           npm --prefix frontend run build
 
-      - name: Install Python dependencies & PyInstaller
+      - name: Install Python dependencies & PyInstaller (CPU torch to stay under 2GB)
         run: |
           python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
           pip install -r backend/requirements.txt pyinstaller pywebview
 
       - name: Package Linux AppImage
@@ -52,6 +53,10 @@ jobs:
           chmod +x packaging/build_appimage.sh
           ./packaging/build_appimage.sh
           mv dist/Mika-AI-x86_64.AppImage dist/Mika-AI-Linux-x86_64.AppImage
+          echo "=== Top 15 largest directories in dist/MikaAI ==="
+          du -h --max-depth=2 dist/MikaAI | sort -hr | head -n 15
+          echo "=== Final Linux AppImage size ==="
+          ls -lh dist/Mika-AI-Linux-x86_64.AppImage
 
       - name: Upload Linux AppImage artifact
         uses: actions/upload-artifact@v4

@@ -66,6 +66,10 @@ OUT_APPIMAGE="$REPO_ROOT/dist/Mika-AI-x86_64.AppImage"
 rm -f "$OUT_APPIMAGE"
 
 echo "==> Packaging $OUT_APPIMAGE..."
-ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run "$APPDIR" "$OUT_APPIMAGE"
+if ! ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run --comp xz "$APPDIR" "$OUT_APPIMAGE"; then
+  echo "Notice: --comp xz unsupported, falling back to default appimagetool compression..."
+  ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run "$APPDIR" "$OUT_APPIMAGE"
+fi
 chmod +x "$OUT_APPIMAGE"
+ls -lh "$OUT_APPIMAGE"
 echo "==> Done: $OUT_APPIMAGE"
