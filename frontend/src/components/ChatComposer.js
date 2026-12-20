@@ -1154,22 +1154,23 @@ export default function ChatComposer({
             onClearSkill={onClearSkill}
           />
 
-          {/* Decorative Antigravity-style left & right spider-net edge overlays */}
+          {/* Decorative Antigravity-style left & right theme-aware mesh overlays */}
           <svg
             aria-hidden="true"
             viewBox="0 0 144 120"
             preserveAspectRatio="none"
-            className="absolute inset-y-0 left-0 w-36 h-full pointer-events-none select-none z-0 mika-composer-web-left text-emerald-600/20 dark:text-emerald-300/15"
+            style={{ color: 'var(--mika-accent, #10b981)' }}
+            className="absolute inset-y-0 left-0 w-36 h-full pointer-events-none select-none z-0 mika-composer-web-left transition-colors duration-200"
           >
             <defs>
               <radialGradient id="mika-web-glow-l" cx="0%" cy="50%" r="85%">
-                <stop offset="0%" stopColor="rgba(16, 185, 129, 0.14)" />
-                <stop offset="55%" stopColor="rgba(56, 189, 248, 0.06)" />
-                <stop offset="100%" stopColor="transparent" />
+                <stop offset="0%" stopColor="var(--mika-accent, #10b981)" stopOpacity="0.16" />
+                <stop offset="55%" stopColor="var(--mika-accent, #10b981)" stopOpacity="0.06" />
+                <stop offset="100%" stopColor="var(--mika-accent, #10b981)" stopOpacity="0" />
               </radialGradient>
             </defs>
             <rect width="144" height="120" fill="url(#mika-web-glow-l)" />
-            <g stroke="currentColor" strokeWidth="0.7" fill="none">
+            <g stroke="currentColor" strokeOpacity="0.22" strokeWidth="0.7" fill="none">
               <path d="M0 10 L42 26 L88 18 L132 34" />
               <path d="M0 56 L38 48 L84 62 L128 52" />
               <path d="M0 108 L44 90 L92 98 L136 84" />
@@ -1178,7 +1179,7 @@ export default function ChatComposer({
               <path d="M38 48 L44 90 L92 98 L84 62" />
               <path d="M88 18 L128 52 L92 98" />
             </g>
-            <g fill="currentColor">
+            <g fill="currentColor" fillOpacity="0.28">
               <circle cx="42" cy="26" r="1.4" />
               <circle cx="88" cy="18" r="1.2" />
               <circle cx="38" cy="48" r="1.5" />
@@ -1192,17 +1193,18 @@ export default function ChatComposer({
             aria-hidden="true"
             viewBox="0 0 144 120"
             preserveAspectRatio="none"
-            className="absolute inset-y-0 right-0 w-36 h-full pointer-events-none select-none z-0 mika-composer-web-right text-emerald-600/20 dark:text-emerald-300/15"
+            style={{ color: 'var(--mika-accent, #10b981)' }}
+            className="absolute inset-y-0 right-0 w-36 h-full pointer-events-none select-none z-0 mika-composer-web-right transition-colors duration-200"
           >
             <defs>
               <radialGradient id="mika-web-glow-r" cx="100%" cy="50%" r="85%">
-                <stop offset="0%" stopColor="rgba(16, 185, 129, 0.14)" />
-                <stop offset="55%" stopColor="rgba(56, 189, 248, 0.06)" />
-                <stop offset="100%" stopColor="transparent" />
+                <stop offset="0%" stopColor="var(--mika-accent, #10b981)" stopOpacity="0.16" />
+                <stop offset="55%" stopColor="var(--mika-accent, #10b981)" stopOpacity="0.06" />
+                <stop offset="100%" stopColor="var(--mika-accent, #10b981)" stopOpacity="0" />
               </radialGradient>
             </defs>
             <rect width="144" height="120" fill="url(#mika-web-glow-r)" />
-            <g stroke="currentColor" strokeWidth="0.7" fill="none">
+            <g stroke="currentColor" strokeOpacity="0.22" strokeWidth="0.7" fill="none">
               <path d="M144 10 L102 26 L56 18 L12 34" />
               <path d="M144 56 L106 48 L60 62 L16 52" />
               <path d="M144 108 L100 90 L52 98 L8 84" />
@@ -1211,7 +1213,7 @@ export default function ChatComposer({
               <path d="M106 48 L100 90 L52 98 L60 62" />
               <path d="M56 18 L16 52 L52 98" />
             </g>
-            <g fill="currentColor">
+            <g fill="currentColor" fillOpacity="0.28">
               <circle cx="102" cy="26" r="1.4" />
               <circle cx="56" cy="18" r="1.2" />
               <circle cx="106" cy="48" r="1.5" />
