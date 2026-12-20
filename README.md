@@ -1,152 +1,78 @@
 # Mika AI
 
-Mika AI is a privacy-first, local/cloud generative AI desktop application. It combines a modern React workspace with a Python/Flask backend to run local models on your own hardware, while letting you bring your own API keys for cloud inference.
-
-Built for Windows and open-source release under the [MIT License](LICENSE).
+**Mika AI** is a private, local-first, cross-platform AI desktop studio for **Linux, Windows, and macOS** that brings local GGUF models, cloud APIs, multimodal vision & video, autonomous desktop control, and creative/developer studios together in one native desktop window.
 
 ---
 
-## Features
+## Highlights
 
-### Local & Cloud Chat
-- Chat with local GGUF LLMs through `llama-cpp-python`, or connect cloud providers (OpenAI, Anthropic, Gemini, Grok, OpenRouter) with BYOK keys.
-- Streaming responses, deep research mode, voice input/TTS, chat history, and AI memory/profile controls.
-- Server-side API key vault keeps credentials out of public frontend payloads.
-
-### Image Generation
-- Local Stable Diffusion, SDXL, Flux, SD Turbo, and other registry-verified image pipelines via Diffusers.
-- Text-to-image and image-to-image workflows with style presets, LoRA support, seed control, and custom model folders.
-
-### Video Generation
-- Real local video pipelines via Diffusers: LTX-Video, CogVideoX-2B, and Stable Video Diffusion.
-- Cloud video generation powered by fal.ai (`FAL_KEY`) and Replicate (`REPLICATE_API_TOKEN`).
-- Exports real `.mp4` clips and plays them in a native HTML5 video player.
-
-### Music Generation
-- Local MusicGen via Transformers: MusicGen Small (CPU-friendly), MusicGen Medium, and MusicGen Stereo Medium.
-- Cloud MusicGen via Replicate and fal.ai.
-- Generates downloadable `.wav` tracks with native audio playback and 5–30 second durations.
-
-### CPU / GPU Auto-Locking
-- Hardware detection automatically profiles CPU, RAM, and GPU/VRAM.
-- Every model registry entry declares real RAM/VRAM/GPU requirements.
-- GPU-only models are locked on CPU-only systems with clear guidance toward CPU-friendly or cloud alternatives—never silently faked.
-
-### Dedicated Desktop App Shell
-- `backend/desktop_app.py` starts Flask on a free localhost port (preferring `5000`), serves the production React build, and opens a native desktop window via `pywebview`.
-- `--web` flag or automatic headless fallback opens the default browser when a GUI backend is unavailable.
-- Dynamic API/media URLs allow the app to work seamlessly on any local port.
+- **Universal Model Hub:** Download and manage curated multi-version model families (**Vision & Desktop** `Qwen2.5-VL`, `Gemma 3 Vision`, `MiniCPM-V`; **Voice / STT** `Whisper Tiny → Large-v3-Turbo`; **Reasoning & Chat** `DeepSeek-R1`, `Phi-4`, `QwQ-32B`, `Qwen 2.5`, `Llama 3`), inspect & download **any live Hugging Face GGUF repository** with automatic `mmproj` pairing, or import existing local `.gguf` files — backed by hardware-fit scoring and a crash-safe `.part` resumable sequential downloader (`500 MB` disk buffer).
+- **Local + Cloud LLMs & Compare Mode:** Run 100% offline with `llama.cpp` or connect your own keys in **Settings → Cloud APIs** (Google Gemini, OpenAI, Anthropic Claude, xAI Grok, OpenRouter) with side-by-side **Compare Mode** and per-chat stream isolation.
+- **Multimodal Images & Videos:** Gemini-style `68×68px` composer previews, direct clipboard `Ctrl+V` paste, drag-and-drop (up to 20 attachments / 4 videos), **In-App Video Player Lightbox**, universal video-to-keyframes extraction for Vision models, and an auto-updating Model Capability Engine.
+- **Desktop Control (`@desktop` DeskDive) + Floating Voice HUD:** Cross-platform screen observation and confirmation-gated desktop control with an optional always-on-top Floating Desktop Voice HUD (`Mic`, inline command entry, emergency `Stop`, `Return`).
+- **Built-in `@` Studios:** Live `@browser` agent, Python Data Sandbox, Knowledge Brain (Graph RAG), Document Parser, SQL Analyst, Slide Deck & PPTX Generator, Motion Video, Podcast/TTS Studio, Audio Notes, Git Reviewer, Workflows, and Eval Suite.
+- **Personalization & Privacy:** 6 Accent Themes (`Emerald`, `Ocean`, `Violet`, `Rose`, `Amber`, `Slate`), Light/Dark/Wallpaper modes, 3-mode Welcome Center Icon (`8 Built-in Mascots + Custom Upload`, `Mika AI Logo`, or `Minimal`), and **Temporary Chat Privacy Mode** with a sleek Violet Perimeter Edge Glow that never writes to chat history or SQLite memory.
 
 ---
 
-## Quick Start (Development)
+## One-Click Desktop Downloads
+
+Download the latest native desktop installer from [**GitHub Releases**](../../releases):
+
+| Platform | Package | How to Run |
+| :--- | :--- | :--- |
+| **Windows (x64)** | `Mika-AI-Windows-Setup.exe` | Run the installer and launch **Mika AI** from the Start Menu or Desktop. |
+| **Linux (x86_64)** | `Mika-AI-Linux-x86_64.AppImage` | `chmod +x Mika-AI-Linux-x86_64.AppImage && ./Mika-AI-Linux-x86_64.AppImage` |
+| **macOS** | `Mika-AI-macOS.dmg` | Open the `.dmg` and drag **Mika AI** into **Applications**. |
+
+> **Your Data Persists Across Updates:** Installed builds store your chats, encrypted API vault, settings, and downloaded models outside the app binary in your OS user data directory:
+> - **Windows:** `%LOCALAPPDATA%\MikaAI\`
+> - **Linux:** `~/.local/share/MikaAI/`
+> - **macOS:** `~/Library/Application Support/MikaAI/`
+>
+> Upgrading or reinstalling Mika AI will never wipe your chats or downloaded models.
+
+---
+
+## Developer Quick Start
 
 ### Prerequisites
-- **Python** 3.11+ (recommended)
-- **Node.js** 20+ and npm
-- Optional: FFmpeg for media export, CUDA-capable GPU for GPU-only models
+- Python `3.10+` (`python3-tk` on Linux if using the Floating Desktop Voice HUD)
+- Node.js `20+`
 
-### 1. Backend Setup
+### 1. Clone & Set Up Backend
 ```bash
+git clone https://github.com/kaziabir/Mika-AI-OpenSource.git
+cd Mika-AI-OpenSource
+
 python3 -m venv backend/venv
-backend/venv/bin/pip install --upgrade pip
-backend/venv/bin/pip install -r backend/requirements.txt
+source backend/venv/bin/activate        # Windows: backend\venv\Scripts\activate
+pip install --upgrade pip
+pip install -r backend/requirements.txt
 ```
 
-On Windows:
-```bat
-python -m venv backend\venv
-backend\venv\Scripts\pip install -r backend\requirements.txt
-```
-
-### 2. Build the Frontend
+### 2. Build Frontend
 ```bash
-cd frontend
-npm ci
-npm run build
-cd ..
+npm --prefix frontend ci
+npm --prefix frontend run build
 ```
 
-### 3. Run Mika AI Desktop
+### 3. Launch Native Desktop App
 ```bash
-./run_mika.sh
+python launcher.py
 ```
-
-On Windows:
-```bat
-run_mika.bat
-```
-
-Or run the desktop entry point directly:
+Or run a fast headless self-check:
 ```bash
-backend/venv/bin/python backend/desktop_app.py
+python launcher.py --headless-check
 ```
 
-Browser mode (no native window):
-```bash
-backend/venv/bin/python backend/desktop_app.py --web
-```
-
-### Frontend Development Mode
-Run the Flask backend on `http://127.0.0.1:5000` (`cd backend && ./venv/bin/python app.py`) and start the React dev server on port `3000`:
-```bash
-cd frontend
-npm start
-```
-During React dev mode on port `3000`, the frontend automatically targets `http://127.0.0.1:5000` via `frontend/src/utils/apiConfig.js`.
-
-### API Keys
-Add cloud keys in **Settings → API Keys** (stored in the local server vault), or via environment variables:
-- `FAL_KEY` for fal.ai video/music models
-- `REPLICATE_API_TOKEN` for Replicate video/music models
-- `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GROK_API_KEY`, `OPENROUTER_API_KEY`
+### Building Local Installers
+- **Linux AppImage:** `./packaging/build_appimage.sh` → `dist/Mika-AI-x86_64.AppImage`
+- **Windows Installer:** `pyinstaller packaging/mika_ai.spec` then compile `packaging/windows_installer.iss` with Inno Setup 6 → `dist/Mika-AI-Setup.exe`
+- **macOS DMG:** `./packaging/build_macos_dmg.sh` → `dist/Mika-AI-macOS.dmg`
 
 ---
-
-## Windows Desktop Build
-
-Mika AI can be packaged into a standalone Windows application folder using PyInstaller.
-
-### Local Windows Build
-```bat
-cd frontend
-npm ci
-npm run build
-cd ..\backend
-venv\Scripts\pip install -r requirements.txt
-venv\Scripts\pip install pyinstaller
-venv\Scripts\pyinstaller --noconfirm --clean MikaAI.spec
-```
-The output is generated at `backend\dist\MikaAI\` containing `MikaAI.exe` with the bundled frontend build and logo.
-
-### Automated Build (GitHub Actions)
-The workflow at `.github/workflows/build-windows.yml` runs on `windows-latest`, builds the frontend, installs backend requirements and PyInstaller, builds `MikaAI.spec`, packages `MikaAI-Windows-x64.zip`, and uploads it as a workflow artifact.
-
----
-
-## Project Structure
-```
-backend/
-  app.py                 Flask entry point and blueprint registration
-  desktop_app.py         Dedicated pywebview desktop launcher
-  MikaAI.spec            PyInstaller Windows packaging spec
-  config.py              Model registries, hardware requirements, capabilities
-  routes/                Chat, image, video, music, LLM, and system APIs
-  services/              Inference engines, hardware profiling, semantic router, vault
-frontend/
-  src/                   React application and components
-  build/                 Production frontend bundle served by Flask
-run_mika.sh / run_mika.bat   Desktop launchers
-.github/workflows/build-windows.yml   Windows build pipeline
-```
-
----
-
-## Security & Privacy
-- Prompts and generated media stay local unless you explicitly choose a cloud model.
-- API keys are stored in a local server-side vault (`backend/data/.vault`) or environment variables and are never returned in public responses.
-- Generated files are saved under `backend/generated_outputs/`.
-- Local model files are downloaded under `backend/models/` and are excluded from version control.
 
 ## License
-MIT — see [LICENSE](LICENSE).
+
+Released under the [MIT License](LICENSE).
