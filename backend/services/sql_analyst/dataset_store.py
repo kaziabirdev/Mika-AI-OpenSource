@@ -11,9 +11,10 @@ import threading
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
-_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DEFAULT_SQL_ANALYST_DB = os.path.join(_BACKEND_DIR, 'data', 'mika_sql_analyst.db')
-DEFAULT_DATASETS_DIR = os.path.join(_BACKEND_DIR, 'data', 'sql_datasets')
+from core.paths import get_data_dir
+
+DEFAULT_SQL_ANALYST_DB = str(get_data_dir(ensure=False) / 'mika_sql_analyst.db')
+DEFAULT_DATASETS_DIR = str(get_data_dir(ensure=False) / 'sql_datasets')
 
 ALLOWED_DATASET_EXTENSIONS = frozenset({'.csv', '.tsv', '.sqlite', '.db', '.parquet'})
 MAX_DATASET_BYTES = 100 * 1024 * 1024  # 100 MB

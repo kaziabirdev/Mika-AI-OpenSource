@@ -86,6 +86,38 @@ def get_custom_models_dir(ensure: bool = True) -> Path:
     return d
 
 
+def get_loras_dir(ensure: bool = True) -> Path:
+    d = get_models_root_dir(ensure=ensure) / "loras"
+    if ensure:
+        d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def get_engines_dir(ensure: bool = True) -> Path:
+    d = get_models_root_dir(ensure=ensure) / "engines"
+    if ensure:
+        d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def get_outputs_dir(ensure: bool = True) -> Path:
+    d = get_app_data_dir(ensure=ensure) / "generated_outputs"
+    if ensure:
+        d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def get_bin_dir(ensure: bool = True) -> Path:
+    d = get_app_data_dir(ensure=ensure) / "bin"
+    if ensure:
+        d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def get_env_file_path(ensure_parent: bool = True) -> Path:
+    return get_app_data_dir(ensure=ensure_parent) / ".env"
+
+
 def get_resource_path(*parts: str) -> Path:
     """Resolve a read-only bundled resource path (e.g. `frontend/build`, `backend/bin`) in dev or PyInstaller."""
     if getattr(sys, "frozen", False):

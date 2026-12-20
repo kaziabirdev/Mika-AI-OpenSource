@@ -9,9 +9,10 @@ import threading
 import uuid
 from typing import Any, Dict, List, Optional
 
-_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DEFAULT_VIDEO_STUDIO_DB = os.path.join(_BACKEND_DIR, 'data', 'mika_video_studio.db')
-VIDEO_STUDIO_DIR = os.path.join(_BACKEND_DIR, 'generated_outputs', 'video_studio')
+from core.paths import get_data_dir, get_outputs_dir
+
+DEFAULT_VIDEO_STUDIO_DB = str(get_data_dir(ensure=False) / 'mika_video_studio.db')
+VIDEO_STUDIO_DIR = str(get_outputs_dir(ensure=False) / 'video_studio')
 
 _SAFE_FILE_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 _ALLOWED_OUT_EXTS = frozenset({'.srt', '.vtt', '.mp4', '.mp3', '.wav'})

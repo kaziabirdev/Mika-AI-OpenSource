@@ -11,9 +11,9 @@ from typing import Any, Dict, List, Optional, Tuple
 from services.graph_rag.ast_parser import parse_file_symbols
 from services.graph_rag.doc_extractor import chunk_text
 
-DEFAULT_GRAPH_DB_PATH = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'mika_knowledge_graph.db')
-)
+from core.paths import get_data_dir
+
+DEFAULT_GRAPH_DB_PATH = str(get_data_dir(ensure=False) / 'mika_knowledge_graph.db')
 
 
 class KnowledgeGraphStore:

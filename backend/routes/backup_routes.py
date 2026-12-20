@@ -3,12 +3,13 @@ import json
 import os
 from flask import Blueprint, jsonify, request
 
+from core.paths import get_data_dir
 from services.memory_service import memory_service
 from services.llm.local_runtime import get_auto_unload_minutes, set_auto_unload_minutes
 
 backup_bp = Blueprint("backup", __name__)
 
-_DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data"))
+_DATA_DIR = str(get_data_dir(ensure=True))
 _CHATS_BACKUP_PATH = os.path.join(_DATA_DIR, "backup_chats.json")
 _INSTRUCTIONS_PATH = os.path.join(_DATA_DIR, "custom_instructions.json")
 

@@ -39,6 +39,7 @@ from core.paths import (
     get_backend_dir,
     get_custom_models_dir,
     get_data_dir,
+    get_env_file_path,
     get_llm_models_dir,
     get_models_root_dir,
     get_resource_path,
@@ -57,10 +58,11 @@ VAULT_FILE = str(get_data_dir(ensure=True) / ".vault")
 # =====================================================================
 def load_env_file():
     """
-    Loads environment variables from .env files located in backend/ or root directory.
+    Loads environment variables from .env files located in user data dir, backend/, or root directory.
     Safely injects variables into os.environ without overwriting existing environment settings.
     """
     env_paths = [
+        str(get_env_file_path(ensure_parent=False)),
         os.path.join(BACKEND_DIR, ".env"),
         os.path.join(os.path.dirname(BACKEND_DIR), ".env"),
         os.path.join(os.path.dirname(os.path.dirname(BACKEND_DIR)), ".env"),

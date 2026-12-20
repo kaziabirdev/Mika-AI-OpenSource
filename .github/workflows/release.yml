@@ -58,11 +58,12 @@ jobs:
           echo "=== Final Linux AppImage size ==="
           ls -lh dist/Mika-AI-Linux-x86_64.AppImage
 
-      - name: Smoke test frozen Linux binary (--headless-check)
-        env:
-          MIKA_USE_USER_DATA: '1'
+      - name: Smoke test frozen Linux binary on read-only bundle (--headless-check)
         run: |
+          trap 'chmod -R u+w dist/MikaAI || true' EXIT
+          chmod -R a-w dist/MikaAI
           ./dist/MikaAI/MikaAI --headless-check
+          chmod -R u+w dist/MikaAI
 
       - name: Upload Linux AppImage artifact
         uses: actions/upload-artifact@v4
@@ -105,8 +106,6 @@ jobs:
 
       - name: Smoke test frozen Windows binary (--headless-check)
         shell: pwsh
-        env:
-          MIKA_USE_USER_DATA: '1'
         run: |
           .\dist\MikaAI\MikaAI.exe --headless-check
 
@@ -164,8 +163,6 @@ jobs:
           ./packaging/build_macos_dmg.sh
 
       - name: Smoke test frozen macOS binary (--headless-check)
-        env:
-          MIKA_USE_USER_DATA: '1'
         run: |
           ./dist/MikaAI.app/Contents/MacOS/MikaAI --headless-check
 

@@ -8,8 +8,9 @@ import threading
 import uuid
 from typing import Any, Dict, List, Optional
 
-_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DEFAULT_GIT_REVIEWS_DB = os.path.join(_BACKEND_DIR, 'data', 'mika_git_reviews.db')
+from core.paths import get_data_dir
+
+DEFAULT_GIT_REVIEWS_DB = str(get_data_dir(ensure=False) / 'mika_git_reviews.db')
 
 
 class GitReviewStore:

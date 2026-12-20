@@ -48,12 +48,12 @@ _SCHEMA_STATEMENTS = (
 
 
 def get_gateway_db_path():
-    """Resolves the gateway SQLite path (env override, else backend/data)."""
+    """Resolves the gateway SQLite path (env override, else writable data dir)."""
     override = os.environ.get(DB_PATH_ENV_VAR)
     if override:
         return override
-    from config import BACKEND_DIR
-    return os.path.join(BACKEND_DIR, 'data', 'mika_gateway.db')
+    from core.paths import get_data_dir
+    return str(get_data_dir(ensure=True) / 'mika_gateway.db')
 
 
 def _utc_now_iso():

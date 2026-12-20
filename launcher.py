@@ -34,6 +34,7 @@ from typing import Optional
 
 # Ensure `backend/` is importable whether launched from repo root or PyInstaller bundle
 if getattr(sys, "frozen", False):
+    os.environ.setdefault("MIKA_USE_USER_DATA", "1")
     _BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
     _BACKEND_DIR = _BASE_DIR / "backend" if (_BASE_DIR / "backend").is_dir() else _BASE_DIR
 else:

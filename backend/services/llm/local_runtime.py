@@ -163,9 +163,9 @@ import os
 import threading
 import time
 
-_MEMORY_SETTINGS_PATH = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'memory_settings.json')
-)
+from core.paths import get_data_dir
+
+_MEMORY_SETTINGS_PATH = str(get_data_dir(ensure=True) / "memory_settings.json")
 _auto_unload_minutes = 10
 _last_activity_ts = time.time()
 _active_generations = 0

@@ -6,8 +6,9 @@ import re
 import sys
 from typing import Any, Dict, List, Optional
 
-_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SANDBOX_CHARTS_DIR = os.path.join(_BACKEND_DIR, 'generated_outputs', 'sandbox_charts')
+from core.paths import get_outputs_dir
+
+SANDBOX_CHARTS_DIR = str(get_outputs_dir(ensure=False) / 'sandbox_charts')
 _SAFE_CHART_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 _ALLOWED_CHART_EXTS = frozenset({'.png', '.svg'})
 

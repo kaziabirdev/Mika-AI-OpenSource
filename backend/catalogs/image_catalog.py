@@ -4,8 +4,10 @@ Local diffusion and cloud image model catalog.
 
 import os
 
-_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_MODELS_DIR = os.path.join(_BACKEND_DIR, "models")
+from core.paths import get_backend_dir, get_models_root_dir
+
+_BACKEND_DIR = str(get_backend_dir())
+_MODELS_DIR = str(get_models_root_dir(ensure=False))
 
 # =====================================================================
 # LOCAL DIFFUSION & CLOUD IMAGE MODEL REGISTRY

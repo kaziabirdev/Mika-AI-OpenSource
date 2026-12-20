@@ -3,14 +3,22 @@ import sys
 import threading
 import time
 
+from core.paths import (
+    get_backend_dir,
+    get_custom_models_dir,
+    get_env_file_path,
+    get_llm_models_dir,
+    get_loras_dir,
+    get_models_root_dir,
+    get_outputs_dir,
+)
+
 # --- OUTPUT DIRECTORY ---
-OUTPUT_FOLDER = "generated_outputs"
-if not os.path.exists(OUTPUT_FOLDER):
-    os.makedirs(OUTPUT_FOLDER, exist_ok=True)
+OUTPUT_FOLDER = str(get_outputs_dir(ensure=True))
 
 # --- ENVIRONMENT & HUGGING FACE AUTHENTICATION CONFIGURATION ---
-BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ENV_FILE_PATH = os.path.join(BACKEND_DIR, ".env")
+BACKEND_DIR = str(get_backend_dir())
+ENV_FILE_PATH = str(get_env_file_path(ensure_parent=True))
 
 def load_env_file():
     """Loads environment variables from backend/.env into os.environ."""
@@ -145,18 +153,7 @@ def is_safe_prompt(prompt):
     return not any(f in p for f in forbidden)
 
 # --- MODEL DIRECTORIES ---
-MODELS_DIR = os.path.join(BACKEND_DIR, "models")
-if not os.path.exists(MODELS_DIR):
-    os.makedirs(MODELS_DIR, exist_ok=True)
-
-CUSTOM_MODELS_DIR = os.path.join(MODELS_DIR, "custom")
-if not os.path.exists(CUSTOM_MODELS_DIR):
-    os.makedirs(CUSTOM_MODELS_DIR, exist_ok=True)
-
-LORAS_DIR = os.path.join(MODELS_DIR, "loras")
-if not os.path.exists(LORAS_DIR):
-    os.makedirs(LORAS_DIR, exist_ok=True)
-
-LLM_MODELS_DIR = os.path.join(MODELS_DIR, "llm")
-if not os.path.exists(LLM_MODELS_DIR):
-    os.makedirs(LLM_MODELS_DIR, exist_ok=True)
+MODELS_DIR = str(get_models_root_dir(ensure=True))
+CUSTOM_MODELS_DIR = str(get_custom_models_dir(ensure=True))
+LORAS_DIR = str(get_loras_dir(ensure=True))
+LLM_MODELS_DIR = str(get_llm_models_dir(ensure=True))

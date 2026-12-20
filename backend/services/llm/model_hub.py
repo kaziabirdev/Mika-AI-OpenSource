@@ -37,12 +37,12 @@ from services.llm.download_manager import (
     format_bytes_human,
     get_part_path,
 )
+from core.paths import get_data_dir
 from services.llm.storage_settings import get_models_dir
 import services.state_service as state_svc
 
 _REGISTRY_LOCK = threading.RLock()
-_BACKEND_ROOT = Path(__file__).resolve().parents[2]
-_REGISTRY_PATH = _BACKEND_ROOT / "data" / "model_hub_registry.json"
+_REGISTRY_PATH = get_data_dir(ensure=True) / "model_hub_registry.json"
 
 _QUANT_PATTERN = re.compile(
     r"(IQ[1-4]_(?:XXS|XS|S|M|NL)|Q[2-8]_[01K](?:_[SML])?|BF16|F16|F32)",

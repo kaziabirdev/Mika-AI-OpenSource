@@ -21,11 +21,11 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from core.paths import get_data_dir
 from services.llm.storage_settings import get_models_dir
 
 _CAP_LOCK = threading.RLock()
-_BACKEND_ROOT = Path(__file__).resolve().parents[2]
-_CACHE_PATH = _BACKEND_ROOT / "data" / "model_capabilities_cache.json"
+_CACHE_PATH = get_data_dir(ensure=True) / "model_capabilities_cache.json"
 API_CACHE_TTL_SECONDS = 24 * 60 * 60  # 24 hours
 
 # Smart pattern fallbacks (used only when override, mmproj, and API metadata are absent)

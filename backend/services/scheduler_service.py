@@ -12,7 +12,7 @@ import threading
 import time
 import uuid
 
-from config import BACKEND_DIR
+from config import DATA_DIR
 import services.state_service as state_svc
 from services.cloud_client import is_cloud_model
 from services.llm_service import (
@@ -23,7 +23,7 @@ from services.llm_service import (
     stream_cloud_provider_chat,
 )
 
-TASKS_FILE = os.path.join(BACKEND_DIR, 'data', 'scheduled_tasks.json')
+TASKS_FILE = os.path.join(DATA_DIR, 'scheduled_tasks.json')
 
 _tasks_lock = threading.RLock()
 _scheduler_lock = threading.Lock()

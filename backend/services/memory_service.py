@@ -15,10 +15,10 @@ import sqlite3
 import threading
 from typing import Any, Callable, Dict, List, Optional
 
-from config import BACKEND_DIR
+from config import DATA_DIR
 from services.cloud_client import is_auto_model, is_cloud_model, resolve_smart_auto_model
 
-MEMORY_DB_FILE = os.path.join(BACKEND_DIR, 'data', 'mika_memory.db')
+MEMORY_DB_FILE = os.path.join(DATA_DIR, 'mika_memory.db')
 VALID_CATEGORIES = ('preference', 'project', 'fact', 'workflow')
 ROUTER_MODEL_ID = 'gemma-4-e2b-router'
 

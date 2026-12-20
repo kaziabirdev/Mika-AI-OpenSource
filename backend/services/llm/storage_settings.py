@@ -3,10 +3,9 @@ import os
 import shutil
 
 from config import LLM_MODELS_DIR
+from core.paths import get_data_dir
 
-_STORAGE_SETTINGS_PATH = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'storage_settings.json')
-)
+_STORAGE_SETTINGS_PATH = str(get_data_dir(ensure=True) / "storage_settings.json")
 
 
 def get_default_models_dir() -> str:

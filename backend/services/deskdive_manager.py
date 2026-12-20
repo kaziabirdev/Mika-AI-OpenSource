@@ -23,8 +23,10 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
-BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-BIN_DIR = os.path.join(BACKEND_DIR, 'bin')
+from core.paths import get_backend_dir, get_bin_dir
+
+BACKEND_DIR = str(get_backend_dir())
+BIN_DIR = str(get_bin_dir(ensure=False))
 DESKDIVE_RELEASES_API = 'https://api.github.com/repos/lymvista/DeskDive/releases/latest'
 
 CREATE_NO_WINDOW = 0x08000000 if sys.platform == 'win32' else 0

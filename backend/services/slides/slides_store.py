@@ -9,9 +9,10 @@ import threading
 import uuid
 from typing import Any, Dict, List, Optional
 
-_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DEFAULT_SLIDES_DB = os.path.join(_BACKEND_DIR, 'data', 'mika_slides.db')
-SLIDES_DIR = os.path.join(_BACKEND_DIR, 'generated_outputs', 'slides')
+from core.paths import get_data_dir, get_outputs_dir
+
+DEFAULT_SLIDES_DB = str(get_data_dir(ensure=False) / 'mika_slides.db')
+SLIDES_DIR = str(get_outputs_dir(ensure=False) / 'slides')
 
 _SAFE_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 _ALLOWED_EXTS = frozenset({'.pptx', '.html'})

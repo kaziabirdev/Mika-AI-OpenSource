@@ -24,9 +24,9 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
-from config import BACKEND_DIR
+from config import DATA_DIR
 
-MCP_CONFIG_FILE = os.path.join(BACKEND_DIR, 'data', 'mcp_servers.json')
+MCP_CONFIG_FILE = os.path.join(DATA_DIR, 'mcp_servers.json')
 MCP_PROTOCOL_VERSION = '2024-11-05'
 DEFAULT_CONNECT_TIMEOUT = 20.0
 DEFAULT_CALL_TIMEOUT = 30.0

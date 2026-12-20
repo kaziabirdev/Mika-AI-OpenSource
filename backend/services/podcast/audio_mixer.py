@@ -9,8 +9,9 @@ import uuid
 import wave
 from typing import Dict, List, Optional, Tuple
 
-_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PODCASTS_DIR = os.path.join(_BACKEND_DIR, 'generated_outputs', 'podcasts')
+from core.paths import get_outputs_dir
+
+PODCASTS_DIR = str(get_outputs_dir(ensure=False) / 'podcasts')
 _SAFE_AUDIO_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 _ALLOWED_EXTS = frozenset({'.mp3', '.wav'})
 

@@ -11,9 +11,9 @@ from typing import Any, Dict, List, Optional
 
 from PIL import Image
 
-DEFAULT_MOTION_OUTPUT_DIR = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), '..', '..', 'generated_outputs', 'motion_videos')
-)
+from core.paths import get_outputs_dir
+
+DEFAULT_MOTION_OUTPUT_DIR = str(get_outputs_dir(ensure=False) / 'motion_videos')
 _SAFE_FILENAME_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 
 

@@ -11,8 +11,9 @@ from typing import Any, Dict, List, Optional
 
 from .capture import SCREEN_CAPTURES_DIR, sanitize_capture_filename
 
-_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DEFAULT_SCREEN_VISION_DB = os.path.join(_BACKEND_DIR, 'data', 'mika_screen_vision.db')
+from core.paths import get_data_dir
+
+DEFAULT_SCREEN_VISION_DB = str(get_data_dir(ensure=False) / 'mika_screen_vision.db')
 
 
 def _safe_fts_query(query: str) -> str:

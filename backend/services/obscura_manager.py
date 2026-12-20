@@ -22,8 +22,10 @@ from typing import Any, Callable, Dict, Optional
 
 import requests
 
-BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-BIN_DIR = os.path.join(BACKEND_DIR, 'bin')
+from core.paths import get_backend_dir, get_bin_dir
+
+BACKEND_DIR = str(get_backend_dir())
+BIN_DIR = str(get_bin_dir(ensure=False))
 META_PATH = os.path.join(BIN_DIR, 'obscura_meta.json')
 PARTIAL_META_PATH = os.path.join(BIN_DIR, 'obscura_download.json')
 OBSCURA_RELEASES_API = 'https://api.github.com/repos/h4ckf0r0day/obscura/releases/latest'

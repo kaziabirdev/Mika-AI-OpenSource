@@ -7,11 +7,11 @@ preventing raw API key leakage into client-side responses or logs.
 import os
 import json
 
-BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR = os.path.join(BACKEND_DIR, "data")
-VAULT_FILE = os.path.join(DATA_DIR, ".vault")
+from core.paths import get_backend_dir, get_data_dir
 
-os.makedirs(DATA_DIR, exist_ok=True)
+BACKEND_DIR = str(get_backend_dir())
+DATA_DIR = str(get_data_dir(ensure=True))
+VAULT_FILE = os.path.join(DATA_DIR, ".vault")
 
 ENV_KEY_MAP = {
     'openai': ['OPENAI_API_KEY'],

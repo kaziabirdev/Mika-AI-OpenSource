@@ -10,8 +10,9 @@ import tempfile
 import uuid
 from typing import Any, Callable, Dict, List, Optional
 
-_BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SCREEN_CAPTURES_DIR = os.path.join(_BACKEND_DIR, 'generated_outputs', 'screen_captures')
+from core.paths import get_outputs_dir
+
+SCREEN_CAPTURES_DIR = str(get_outputs_dir(ensure=False) / 'screen_captures')
 MAX_STORED_CAPTURES = 30
 _SAFE_IMG_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 _ALLOWED_IMG_EXTS = frozenset({'.png', '.jpg', '.jpeg', '.webp'})

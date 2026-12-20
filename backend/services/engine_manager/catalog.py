@@ -88,7 +88,8 @@ def get_engines_base_dir() -> str:
     override = os.environ.get('MIKA_ENGINES_DIR', '').strip()
     if override:
         return os.path.abspath(override)
-    return os.path.join(_BACKEND_DIR, 'models', 'engines')
+    from core.paths import get_engines_dir
+    return str(get_engines_dir(ensure=False))
 
 
 def get_engine_dir(engine_id: str) -> str:
