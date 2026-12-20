@@ -3,6 +3,13 @@ import { API_BASE_URL } from '../utils/apiConfig';
 import useChatStorage from './useChatStorage';
 import useChatStream from './useChatStream';
 import useChatMedia from './useChatMedia';
+import {
+  isImageFile,
+  isVideoFile,
+  processImageAttachment,
+  processVideoAttachment,
+  revokeMediaAttachmentUrl
+} from '../utils/mediaAttachments';
 import { supportsToggleableThinking, supportsBrowserAgent } from '../utils/modelCapabilities';
 import { formatBrowserAnswerWithSources } from '../utils/browserSources';
 import { formatCleanApiError } from '../utils/errorFormatter';
@@ -153,6 +160,30 @@ export function useChatLogic({
   const [lastFrameImage, setLastFrameImage] = useState(null);
   const [selectedFile, setSelectedFile] = useState(null);
   const [uploadedFile, setUploadedFile] = useState(null);
+  const [mediaAttachments, setMediaAttachments] = useState([]);
+  const mediaAttachmentsRef = useRef([]);
+  mediaAttachmentsRef.current = mediaAttachments;
+
+  useEffect(() => {
+    return () => {
+      (mediaAttachmentsRef.current || []).forEach(revokeMediaAttachmentUrl);
+    };
+  }, []);
+
+  const removeMediaAttachment = useCallback((attachmentId) => {
+    setMediaAttachments(prev => {
+      const target = prev.find(item => item.id === attachmentId);
+      if (target) revokeMediaAttachmentUrl(target);
+      return prev.filter(item => item.id !== attachmentId);
+    });
+  }, []);
+
+  const clearMediaAttachments = useCallback(() => {
+    setMediaAttachments(prev => {
+      prev.forEach(revokeMediaAttachmentUrl);
+      return [];
+    });
+  }, []);
   const [editingMessage, setEditingMessage] = useState(null);
 
   const fileInputRef = useRef(null);
@@ -437,10 +468,10 @@ export function useChatLogic({
     try { await fetch(`${API_BASE_URL}/stop`, { method: 'POST' }); } catch (e) {}
   };
 
-  const attachFile = (file) => {
+  const attachFile = async (file) => {
     if (!file) return;
 
-    if ((mode === 'video' || mode === 'image') && file.type.startsWith('image/')) {
+    if ((mode === 'video' || mode === 'image') && isImageFile(file)) {
       const reader = new FileReader();
       reader.onloadend = () => {
         setUploadedImage(reader.result);
@@ -449,6 +480,38 @@ export function useChatLogic({
         }
       };
       reader.readAsDataURL(file);
+      return;
+    }
+
+    if (isImageFile(file)) {
+      if (file.size > 20 * 1024 * 1024) {
+        alert("Image size exceeds 20MB limit. Please choose a smaller image.");
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
+      try {
+        const processed = await processImageAttachment(file);
+        setMediaAttachments(prev => [...prev, processed].slice(0, 8));
+      } catch (err) {
+        console.warn("Could not process image attachment:", err);
+      }
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    if (isVideoFile(file)) {
+      if (file.size > 100 * 1024 * 1024) {
+        alert("Video size exceeds 100MB limit. Please choose a shorter clip.");
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
+      try {
+        const processed = await processVideoAttachment(file, 5);
+        setMediaAttachments(prev => [...prev, processed].slice(0, 4));
+      } catch (err) {
+        console.warn("Could not process video attachment:", err);
+      }
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
@@ -464,9 +527,9 @@ export function useChatLogic({
   };
 
   const handleFileSelect = (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    attachFile(file);
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    if (!files.length) return;
+    files.forEach(f => attachFile(f));
   };
 
   const clearSelectedFile = () => {
@@ -480,7 +543,7 @@ export function useChatLogic({
     handleFileSelect(e);
   };
 
-  const processRequest = async (text, currentMode, currentRatio, currentImage, currentFile, historyToUse, fromVoice = false, forceWebSearch = false, currentFirstFrame = null, currentLastFrame = null, overrideModel = null) => {
+  const processRequest = async (text, currentMode, currentRatio, currentImage, currentFile, historyToUse, fromVoice = false, forceWebSearch = false, currentFirstFrame = null, currentLastFrame = null, overrideModel = null, currentMediaAttachments = []) => {
     const streamChatId = activeChatId;
     const streamController = new AbortController();
     const signal = streamController.signal;
@@ -555,6 +618,7 @@ export function useChatLogic({
           text,
           currentMode,
           currentFile,
+          currentMediaAttachments,
           historyToUse,
           fromVoice,
           forceWebSearch,
@@ -617,14 +681,24 @@ export function useChatLogic({
     const actualInput = (typeof manualInput === 'string') ? manualInput : input;
     const textToSend = actualInput || "";
 
-    if (!textToSend.trim() && !uploadedImage && !uploadedFile && !selectedFile && !firstFrameImage) return;
+    if (!textToSend.trim() && !uploadedImage && !uploadedFile && !selectedFile && !firstFrameImage && mediaAttachments.length === 0) return;
     
     if (activeChat && (!activeChat.title || activeChat.title === 'New chat' || activeChat.title === 'New conversation' || activeChat.title.toLowerCase() === 'hi' || !activeChat.messages || activeChat.messages.length === 0)) {
-      const promptToUse = textToSend || (selectedFile ? `File: ${selectedFile.name}` : (firstFrameImage ? "Video frame conditioning" : "File analysis"));
+      const promptToUse = textToSend || (selectedFile ? `File: ${selectedFile.name}` : (mediaAttachments.length > 0 ? `Media: ${mediaAttachments[0].name}` : (firstFrameImage ? "Video frame conditioning" : "File analysis")));
       const newTitle = deriveChatTitleFromMessages(activeChat.messages, promptToUse, "", mode);
       setChats(prev => (prev || []).map(c => c.id === activeChatId ? { ...c, title: newTitle, createdAt: c.createdAt || Date.now() } : c));
     }
     const fileInfo = selectedFile ? { name: selectedFile.name, size: selectedFile.size, type: selectedFile.type } : uploadedFile;
+    const mediaSnapshot = mediaAttachments.map(item => ({
+      id: item.id,
+      type: item.type,
+      name: item.name,
+      mime: item.mime,
+      durationLabel: item.durationLabel || '',
+      dataUrl: item.dataUrl || '',
+      thumbnailDataUrl: item.thumbnailDataUrl || '',
+      keyframes: Array.isArray(item.keyframes) ? item.keyframes : []
+    }));
     const userMessage = {
       role: 'user',
       sender: 'user',
@@ -635,6 +709,7 @@ export function useChatLogic({
       first_frame: firstFrameImage,
       last_frame: lastFrameImage,
       file: fileInfo,
+      media_attachments: mediaSnapshot.length > 0 ? mediaSnapshot : undefined,
       ratio: aspectRatio
     };
     updateMessages(prev => [...(prev || []), userMessage]);
@@ -642,16 +717,18 @@ export function useChatLogic({
     const fileToSend = selectedFile || uploadedFile;
     const firstFrameToSend = firstFrameImage;
     const lastFrameToSend = lastFrameImage;
+    const mediaToSend = mediaSnapshot;
     setInput(""); 
     setUploadedImage(null); 
     setFirstFrameImage(null);
     setLastFrameImage(null);
     setUploadedFile(null); 
     setSelectedFile(null);
+    clearMediaAttachments();
     if (fileInputRef.current) fileInputRef.current.value = '';
 
     const historySnapshot = (activeChat && activeChat.messages) ? [...activeChat.messages] : [];
-    await processRequest(textToSend, mode, aspectRatio, uploadedImage, fileToSend, historySnapshot, fromVoice, false, firstFrameToSend, lastFrameToSend);
+    await processRequest(textToSend, mode, aspectRatio, uploadedImage, fileToSend, historySnapshot, fromVoice, false, firstFrameToSend, lastFrameToSend, null, mediaToSend);
     if (mode === 'image' || mode === 'video' || mode === 'music' || mode === 'browser_agent') setMode('chat');
   };
 
@@ -789,6 +866,9 @@ export function useChatLogic({
     setSelectedFile,
     uploadedFile,
     setUploadedFile,
+    mediaAttachments,
+    removeMediaAttachment,
+    clearMediaAttachments,
     editingMessage,
     setEditingMessage,
     fileInputRef,

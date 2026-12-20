@@ -12,7 +12,10 @@ import {
   Download,
   FileText,
   Globe,
-  Square
+  Square,
+  Play,
+  Film,
+  X
 } from 'lucide-react';
 import ThinkingIndicator from './ThinkingIndicator';
 import { formatCleanApiError } from '../../utils/errorFormatter';
@@ -145,6 +148,7 @@ export default function MessageBubble({
 
   // Local state for tracking speech playback when operating per-message
   const [localIsSpeaking, setLocalIsSpeaking] = useState(false);
+  const [lightboxMedia, setLightboxMedia] = useState(null);
   const activeUtteranceRef = useRef(null);
 
   // Check if this specific message is currently speaking (via local state or parent TTS hook)
@@ -334,6 +338,48 @@ export default function MessageBubble({
                 <span className="text-xs font-semibold">{msg.file.name || "Document.pdf"}</span>
               </div>
             )}
+            {Array.isArray(msg.media_attachments) && msg.media_attachments.length > 0 && (
+              <div className="mb-2 flex items-center gap-2 flex-wrap">
+                {msg.media_attachments.map((att, attIdx) => {
+                  const isVid = att.type === 'video';
+                  const src = isVid ? att.thumbnailDataUrl : att.dataUrl;
+                  return isVid ? (
+                    <div
+                      key={att.id || attIdx}
+                      className="relative w-32 h-24 rounded-xl overflow-hidden border border-black/15 dark:border-white/15 bg-slate-900 shadow-xs shrink-0"
+                      title={att.name || 'Attached video'}
+                    >
+                      {src ? (
+                        <img src={src} alt={att.name || 'Video preview'} className="w-full h-full object-cover opacity-90" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <Film size={20} className="text-slate-400" />
+                        </div>
+                      )}
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <span className="w-7 h-7 rounded-full bg-black/65 text-white flex items-center justify-center">
+                          <Play size={12} className="ml-0.5 fill-current" />
+                        </span>
+                      </div>
+                      <div className="absolute bottom-1 inset-x-1 flex items-center justify-between gap-1 px-1.5 py-0.5 rounded bg-black/70 text-[10px] text-white">
+                        <span className="truncate">{att.name || 'Video'}</span>
+                        {att.durationLabel && <span className="shrink-0 font-semibold">{att.durationLabel}</span>}
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      key={att.id || attIdx}
+                      type="button"
+                      onClick={() => setLightboxMedia({ src, name: att.name })}
+                      className="rounded-xl overflow-hidden border border-black/15 dark:border-white/15 shadow-xs max-w-[180px] max-h-[140px] cursor-zoom-in block focus:outline-none"
+                      title={`View ${att.name || 'image'}`}
+                    >
+                      <img src={src} className="w-full h-full max-h-[140px] object-cover hover:opacity-95 transition-opacity" alt={att.name || 'Attached image'} />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {msg.mode === 'video' && (msg.first_frame || msg.last_frame) ? (
               <div className="flex items-center gap-2 mb-2 flex-wrap">
                 {msg.first_frame && (
@@ -354,10 +400,42 @@ export default function MessageBubble({
                 )}
               </div>
             ) : msg.image ? (
-              <div className="mb-2 rounded-lg overflow-hidden border border-green-200 shadow-sm max-w-[200px]">
+              <button
+                type="button"
+                onClick={() => setLightboxMedia({ src: msg.image, name: 'Attached image' })}
+                className="mb-2 rounded-xl overflow-hidden border border-green-200 dark:border-emerald-800 shadow-sm max-w-[200px] cursor-zoom-in block focus:outline-none"
+              >
                 <img src={msg.image} className="w-full h-full object-cover" alt="User Upload" />
-              </div>
+              </button>
             ) : null}
+            {lightboxMedia && (
+              <div
+                className="fixed inset-0 z-[10000] bg-black/85 flex items-center justify-center p-4"
+                onClick={() => setLightboxMedia(null)}
+              >
+                <div
+                  className="relative max-w-[90vw] max-h-[88vh] flex flex-col items-center gap-2"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setLightboxMedia(null)}
+                    className="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-white dark:bg-[#1a1f27] text-slate-900 dark:text-white shadow-lg flex items-center justify-center cursor-pointer"
+                    title="Close preview"
+                  >
+                    <X size={16} />
+                  </button>
+                  <img
+                    src={lightboxMedia.src}
+                    alt={lightboxMedia.name || 'Preview'}
+                    className="max-w-[88vw] max-h-[82vh] rounded-2xl object-contain shadow-2xl border border-white/15"
+                  />
+                  {lightboxMedia.name && (
+                    <span className="text-xs text-slate-300 font-medium">{lightboxMedia.name}</span>
+                  )}
+                </div>
+              </div>
+            )}
             {msg.role === 'image' ? (
               <div className="space-y-2"> 
                 <img src={msg.content} alt="AI Art" className="rounded-xl w-full shadow-md border border-gray-100" /> 

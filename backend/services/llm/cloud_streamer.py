@@ -11,6 +11,57 @@ def has_cloud_api_key():
     """Returns True if any cloud provider API key is configured in env or vault."""
     return any(_facade().vault.get_all_configured().values())
 
+def _parse_data_url(data_url):
+    """Parse `data:<mime>;base64,<b64>` -> `(mime_type, b64_data)` or `(None, None)`."""
+    if not isinstance(data_url, str) or not data_url.startswith('data:') or ',' not in data_url:
+        return None, None
+    header, b64_data = data_url.split(',', 1)
+    mime = header[5:].split(';', 1)[0].strip() or 'image/jpeg'
+    return mime, b64_data.strip()
+
+
+def _to_anthropic_content(content):
+    """Convert string or OpenAI-style multimodal content list into Anthropic content blocks."""
+    if not isinstance(content, list):
+        return str(content or '')
+    blocks = []
+    for part in content:
+        if not isinstance(part, dict):
+            continue
+        ptype = part.get('type')
+        if ptype == 'text' and part.get('text'):
+            blocks.append({"type": "text", "text": str(part['text'])})
+        elif ptype == 'image_url':
+            url = (part.get('image_url') or {}).get('url', '')
+            mime, b64 = _parse_data_url(url)
+            if mime and b64 and mime.startswith('image/'):
+                blocks.append({
+                    "type": "image",
+                    "source": {"type": "base64", "media_type": mime, "data": b64}
+                })
+    return blocks or [{"type": "text", "text": ""}]
+
+
+def _to_gemini_parts(content):
+    """Convert string or multimodal content list into Gemini `parts` (supporting images and native video)."""
+    if not isinstance(content, list):
+        return [{"text": str(content or '')}]
+    parts = []
+    for part in content:
+        if not isinstance(part, dict):
+            continue
+        ptype = part.get('type')
+        if ptype == 'text' and part.get('text'):
+            parts.append({"text": str(part['text'])})
+        elif ptype in ('image_url', 'video_url'):
+            url_obj = part.get('image_url') or part.get('video_url') or {}
+            url = url_obj.get('url', '') if isinstance(url_obj, dict) else str(url_obj)
+            mime, b64 = _parse_data_url(url)
+            if mime and b64:
+                parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+    return parts or [{"text": ""}]
+
+
 def build_cloud_request_spec(model_id, messages, api_key="", temperature=0.7, provider_hint=None, think_mode=False):
     """
     Builds the exact provider HTTP request tuple (provider, provider_name, url, headers, payload, cfg)
@@ -86,9 +137,9 @@ def build_cloud_request_spec(model_id, messages, api_key="", temperature=0.7, pr
             if role == 'system':
                 system_text += f"{content}\n"
             elif role in ['user', 'assistant']:
-                raw_messages.append({"role": role, "content": content})
+                raw_messages.append({"role": role, "content": _to_anthropic_content(content)})
             else:
-                raw_messages.append({"role": "user", "content": content})
+                raw_messages.append({"role": "user", "content": _to_anthropic_content(content)})
 
         if not raw_messages:
             raw_messages = [{"role": "user", "content": "Hello"}]
@@ -96,7 +147,14 @@ def build_cloud_request_spec(model_id, messages, api_key="", temperature=0.7, pr
         clean_messages = []
         for msg in raw_messages:
             if clean_messages and clean_messages[-1]['role'] == msg['role']:
-                clean_messages[-1]['content'] += "\n\n" + msg['content']
+                prev_c = clean_messages[-1]['content']
+                cur_c = msg['content']
+                if isinstance(prev_c, str) and isinstance(cur_c, str):
+                    clean_messages[-1]['content'] = prev_c + "\n\n" + cur_c
+                else:
+                    prev_list = prev_c if isinstance(prev_c, list) else [{"type": "text", "text": str(prev_c)}]
+                    cur_list = cur_c if isinstance(cur_c, list) else [{"type": "text", "text": str(cur_c)}]
+                    clean_messages[-1]['content'] = prev_list + cur_list
             else:
                 clean_messages.append(msg)
 
@@ -167,23 +225,23 @@ def build_cloud_request_spec(model_id, messages, api_key="", temperature=0.7, pr
             if not content:
                 continue
             if role == 'system':
-                system_parts.append({"text": content})
+                system_parts.append({"text": str(content)})
             elif role in ['assistant', 'model']:
-                gemini_contents.append({"role": "model", "parts": [{"text": content}]})
+                gemini_contents.append({"role": "model", "parts": _to_gemini_parts(content)})
             else:
-                gemini_contents.append({"role": "user", "parts": [{"text": content}]})
+                gemini_contents.append({"role": "user", "parts": _to_gemini_parts(content)})
 
         if not gemini_contents:
-            gemini_contents = [{"parts": [{"text": "Hello"}]}]
+            gemini_contents = [{"role": "user", "parts": [{"text": "Hello"}]}]
 
         normalized_contents = []
         for turn in gemini_contents:
             role = turn.get('role', 'user')
-            text = turn['parts'][0]['text']
+            parts = turn.get('parts') or []
             if normalized_contents and normalized_contents[-1].get('role') == role:
-                normalized_contents[-1]['parts'][0]['text'] += "\n\n" + text
+                normalized_contents[-1]['parts'].extend(parts)
             else:
-                normalized_contents.append({"role": role, "parts": [{"text": text}]})
+                normalized_contents.append({"role": role, "parts": list(parts)})
 
         payload = {"contents": normalized_contents}
         if system_parts:

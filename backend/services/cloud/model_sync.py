@@ -64,12 +64,18 @@ def clear_cloud_sync_cache(provider=None):
             cc._CLOUD_SYNC_CACHE.clear()
 
 def get_builtin_cloud_catalog(provider=None):
-    """Returns built-in cloud models, optionally filtered to a single provider."""
+    """Returns built-in cloud models, optionally filtered to a single provider, with resolved capabilities."""
+    from services.llm.capabilities import resolve_model_capabilities
     items = _facade().CLOUD_BUILTIN_CATALOG
-    if not provider or provider == 'all':
-        return [dict(item, category='chat', isSpecialized=False) for item in items]
-    prov = str(provider).strip().lower()
-    return [dict(item, category='chat', isSpecialized=False) for item in items if item.get('providerKey') == prov]
+    prov = str(provider or '').strip().lower()
+    result = []
+    for item in items:
+        if prov and prov != 'all' and item.get('providerKey') != prov:
+            continue
+        copy = dict(item, category='chat', isSpecialized=False)
+        copy['capabilities'] = resolve_model_capabilities(copy['id'], spec=copy, provider=copy.get('providerKey'))
+        result.append(copy)
+    return result
 
 
 _SPECIALIZED_MODEL_TOKENS = (
@@ -148,7 +154,12 @@ def classify_cloud_model_category(model_id, entry=None, provider_key=''):
 
 
 def _normalize_live_provider_models(provider_key, raw_items):
+    from services.llm.capabilities import record_provider_api_capabilities, resolve_model_capabilities
     cc = _facade()
+    try:
+        record_provider_api_capabilities(provider_key, raw_items or [])
+    except Exception:
+        pass
     prov_labels = {
         'openai': 'OpenAI',
         'anthropic': 'Anthropic',
@@ -193,6 +204,7 @@ def _normalize_live_provider_models(provider_key, raw_items):
             item['category'] = 'chat'
             item['isSpecialized'] = False
             item['source'] = 'live'
+            item['capabilities'] = resolve_model_capabilities(raw_id, spec=item, provider=provider_key, api_entry=entry)
             chat_models.append(item)
             continue
 
@@ -213,6 +225,7 @@ def _normalize_live_provider_models(provider_key, raw_items):
             'category': category,
             'isSpecialized': is_specialized,
         }
+        item['capabilities'] = resolve_model_capabilities(raw_id, spec=item, provider=provider_key, api_entry=entry)
         if is_specialized:
             specialized_models.append(item)
         else:

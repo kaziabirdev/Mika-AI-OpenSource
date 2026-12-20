@@ -1063,6 +1063,19 @@ function App() {
               setFirstFrameImage={chat.setFirstFrameImage}
               lastFrameImage={chat.lastFrameImage}
               setLastFrameImage={chat.setLastFrameImage}
+              mediaAttachments={chat.mediaAttachments}
+              removeMediaAttachment={chat.removeMediaAttachment}
+              clearMediaAttachments={chat.clearMediaAttachments}
+              hubModelsMap={models.hubModelsMap}
+              llmDownloadStates={models.llmDownloadStates}
+              syncedCloudModels={models.syncedCloudModels}
+              backendKeyStatus={models.backendKeyStatus}
+              apiKeys={models.apiKeys}
+              handleSelectLlmModel={models.handleSelectLlmModel}
+              onOpenVisionModelHub={() => {
+                models.setLlmFilter('vision');
+                models.setIsLlmSelectorOpen(true);
+              }}
               setSettingsTab={setSettingsTab}
               setIsSettingsOpen={setIsSettingsOpen}
               setIsLlmSelectorOpen={models.setIsLlmSelectorOpen}

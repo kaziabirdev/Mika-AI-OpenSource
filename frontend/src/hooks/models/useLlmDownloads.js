@@ -129,6 +129,7 @@ export function useLlmDownloads({
                   mmproj_downloaded: Boolean(info.mmproj_downloaded),
                   mmproj_downloading: Boolean(info.mmproj_downloading),
                   supports_vision: Boolean(info.supports_vision),
+                  capabilities: info.capabilities || null,
                 };
               } else if (isServerQueued) {
                 updated[mId] = {
@@ -152,6 +153,7 @@ export function useLlmDownloads({
                   requires_gpu: reqGpu,
                   min_vram_gb: minVram,
                   supports_vision: Boolean(info.supports_vision),
+                  capabilities: info.capabilities || null,
                 };
               } else if (isCurrentlyActiveStream || isServerDownloading) {
                 updated[mId] = {
@@ -177,6 +179,7 @@ export function useLlmDownloads({
                   requires_gpu: reqGpu,
                   min_vram_gb: minVram,
                   supports_vision: Boolean(info.supports_vision),
+                  capabilities: info.capabilities || null,
                 };
               } else if (hasPartial) {
                 const totalBytesGuess = (Number(info.size_gb || 0) > 0 ? Number(info.size_gb) : 9.0) * (1024 ** 3);
@@ -207,6 +210,7 @@ export function useLlmDownloads({
                   requires_gpu: reqGpu,
                   min_vram_gb: minVram,
                   supports_vision: Boolean(info.supports_vision),
+                  capabilities: info.capabilities || null,
                 };
               } else if (!updated[mId] || updated[mId].status !== 'error') {
                 updated[mId] = {
@@ -228,6 +232,7 @@ export function useLlmDownloads({
                   requires_gpu: reqGpu,
                   min_vram_gb: minVram,
                   supports_vision: Boolean(info.supports_vision),
+                  capabilities: info.capabilities || null,
                 };
               } else {
                 updated[mId] = {
@@ -246,6 +251,7 @@ export function useLlmDownloads({
                   requires_gpu: reqGpu,
                   min_vram_gb: minVram,
                   supports_vision: Boolean(info.supports_vision),
+                  capabilities: info.capabilities || null,
                 };
               }
             });

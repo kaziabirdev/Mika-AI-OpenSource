@@ -15,6 +15,7 @@ import UniversalModelHub from './UniversalModelHub';
 export default function LlmSelectorModal({
   isOpen,
   onClose,
+  llmFilter = 'all',
   hardwareProfile,
   llmLockWarning,
   setLlmLockWarning,
@@ -167,6 +168,7 @@ export default function LlmSelectorModal({
             <div className="flex-1 min-h-0 flex flex-col">
               <UniversalModelHub
                 variant="modal"
+                initialCategory={llmFilter === 'vision' ? 'vision' : 'all'}
                 families={modelHubFamilies}
                 customModels={customHubModels}
                 hubHardware={hubHardware}

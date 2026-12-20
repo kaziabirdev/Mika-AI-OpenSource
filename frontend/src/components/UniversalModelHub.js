@@ -93,6 +93,7 @@ function HardwareFitPill({ fit }) {
 
 export default function UniversalModelHub({
   variant = 'modal',
+  initialCategory = 'all',
   families = [],
   customModels = [],
   hubHardware = null,
@@ -113,7 +114,13 @@ export default function UniversalModelHub({
   handleImportLocalModel,
   setDeleteTargetModel = null
 }) {
-  const [categoryTab, setCategoryTab] = useState('all');
+  const [categoryTab, setCategoryTab] = useState(initialCategory || 'all');
+
+  useEffect(() => {
+    if (initialCategory && ['all', 'vision', 'voice', 'reasoning_chat', 'custom'].includes(initialCategory)) {
+      setCategoryTab(initialCategory);
+    }
+  }, [initialCategory]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVersions, setSelectedVersions] = useState({});
   const [activeToolPanel, setActiveToolPanel] = useState(null); // null | 'hf' | 'import'

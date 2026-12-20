@@ -22,6 +22,10 @@ from services.llm.download_manager import (
     get_existing_partial_bytes,
     format_bytes_human,
 )
+from services.llm.capabilities import (
+    resolve_model_capabilities,
+    set_capability_override,
+)
 from services.llm.model_hub import (
     compute_hardware_fit,
     enqueue_background_file_download,
@@ -111,7 +115,8 @@ def get_llm_models():
         mmproj_resolved = resolve_mmproj_path(m_id)
         mmproj_queue_id = f"{m_id}__mmproj"
         mmproj_downloading = bool(mmproj_queue_id == q_snap.get('active_id') or mmproj_queue_id in (q_snap.get('queue') or []))
-        supports_vision = bool(spec.get('supports_vision') or category == 'vision' or mmproj_resolved or spec.get('mmproj_filename'))
+        capabilities = resolve_model_capabilities(m_id, spec=spec)
+        supports_vision = bool(capabilities.get('vision') or spec.get('supports_vision') or category == 'vision' or mmproj_resolved or spec.get('mmproj_filename'))
 
         status_map[m_id] = {
             "id": m_id,
@@ -139,6 +144,7 @@ def get_llm_models():
             "source": spec.get('source', 'curated'),
             "repo_id": spec.get('repo_id'),
             "supports_vision": supports_vision,
+            "capabilities": capabilities,
             "mmproj_filename": spec.get('mmproj_filename'),
             "mmproj_size_gb": mmproj_size_gb,
             "mmproj_path": mmproj_resolved,
@@ -1153,6 +1159,37 @@ def import_local_gguf_endpoint():
         return jsonify({"error": str(oe)}), 400
     except Exception as exc:
         return jsonify({"error": f"Local model import failed: {exc}"}), 500
+
+
+@llm_bp.route('/api/llm/capabilities/override', methods=['POST'])
+def override_model_capabilities_endpoint():
+    """Manually toggle or reset vision/video/audio/files capability overrides for any model."""
+    data = request.get_json(force=True, silent=True) or {}
+    model_id = (data.get('model_id') or data.get('modelId') or '').strip()
+    if not model_id:
+        return jsonify({"error": "model_id is required"}), 400
+    try:
+        caps = set_capability_override(
+            model_id=model_id,
+            vision=data.get('vision') if 'vision' in data else None,
+            video=data.get('video') if 'video' in data else None,
+            audio=data.get('audio') if 'audio' in data else None,
+            files=data.get('files') if 'files' in data else None,
+            reset=bool(data.get('reset', False)),
+        )
+        return jsonify({"status": "success", "model_id": model_id, "capabilities": caps}), 200
+    except ValueError as ve:
+        return jsonify({"error": str(ve)}), 400
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+
+
+@llm_bp.route('/api/llm/capabilities/<path:model_id>', methods=['GET'])
+def get_model_capabilities_endpoint(model_id):
+    """Return resolved dynamic capabilities for a single local or cloud model."""
+    spec = get_model_spec(model_id)
+    caps = resolve_model_capabilities(model_id, spec=spec)
+    return jsonify({"model_id": model_id, "capabilities": caps}), 200
 
 
 @llm_bp.route('/api/llm/generate', methods=['POST'])

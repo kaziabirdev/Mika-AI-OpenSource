@@ -167,6 +167,7 @@ def chat():
         extracted_text = ""
         uploaded_file = None
         file_data = None
+        media_attachments = []
         is_multipart = bool(request.content_type and 'multipart/form-data' in request.content_type.lower())
         
         if is_multipart:
@@ -256,9 +257,17 @@ def chat():
             enabled_tools = data.get('enabled_tools') if isinstance(data.get('enabled_tools'), dict) else {}
             source_chat_id = str(data.get('chatId') or data.get('chat_id') or '').strip()
             
+            media_attachments = data.get('media_attachments') if isinstance(data.get('media_attachments'), list) else []
+            inline_image_data = data.get('image') if isinstance(data.get('image'), str) and data.get('image', '').startswith('data:image') else None
+            if inline_image_data and not media_attachments:
+                media_attachments = [{"type": "image", "data": inline_image_data}]
+
             if file_data and isinstance(file_data, str):
                 try:
-                    if 'application/pdf' in file_data or file_data.startswith('data:application/pdf'):
+                    if file_data.startswith('data:image/'):
+                        if not any(m.get('data') == file_data for m in media_attachments):
+                            media_attachments.append({"type": "image", "data": file_data})
+                    elif 'application/pdf' in file_data or file_data.startswith('data:application/pdf'):
                         header, encoded = file_data.split(",", 1)
                         pdf_bytes = base64.b64decode(encoded)
                         pdf_reader = PdfReader(BytesIO(pdf_bytes))
@@ -423,13 +432,9 @@ def chat():
                         )
                         return
 
-                    # Check Vision/multimodal capability before attempting screen observation/control
-                    from services.llm.model_hub import model_supports_vision
-                    sel_lower = str(selected_model or '').lower()
-                    is_vision_model = model_supports_vision(selected_model) or any(
-                        tok in sel_lower
-                        for tok in ('gemini', 'gpt-4', 'gpt-5', 'claude', 'vision', 'llava', 'qwen-vl', 'qwen2-vl', 'qwen2.5-vl', 'vl', 'pixtral', 'multimodal', 'minicpm-v', 'gemma-3')
-                    )
+                    # Check Vision/multimodal capability via auto-updating capability engine
+                    from services.llm.capabilities import resolve_model_capabilities
+                    is_vision_model = bool(resolve_model_capabilities(selected_model).get('vision', False))
                     if not is_vision_model:
                         yield (
                             "<!--MIKA_STREAM_START-->\n"
@@ -721,6 +726,34 @@ def chat():
                         current_date_str=current_date_str
                     )
 
+                    # Inject multimodal image / video-keyframe / native-video parts on final user turn
+                    if media_attachments and messages:
+                        from services.llm.capabilities import resolve_model_capabilities
+                        caps = resolve_model_capabilities(selected_model, provider=cloud_provider_hint)
+                        parts = [{"type": "text", "text": str(messages[-1].get("content") or "Describe the attached media.")}]
+                        for item in media_attachments:
+                            if not isinstance(item, dict):
+                                continue
+                            mtype = str(item.get("type") or "image").lower()
+                            if mtype == "video":
+                                native_vid = item.get("native_video_data") or item.get("video_data")
+                                if caps.get("native_video") and isinstance(native_vid, str) and native_vid.startswith("data:video/"):
+                                    parts.append({"type": "video_url", "video_url": {"url": native_vid}})
+                                else:
+                                    kframes = item.get("keyframes") if isinstance(item.get("keyframes"), list) else []
+                                    if kframes:
+                                        dur = item.get("duration") or ""
+                                        parts[0]["text"] += f"\n\n[Attached video '{item.get('name', 'video')}'{f' ({dur})' if dur else ''} represented by {len(kframes)} evenly-spaced keyframes in chronological order.]"
+                                        for kf in kframes[:6]:
+                                            if isinstance(kf, str) and kf.startswith("data:image/"):
+                                                parts.append({"type": "image_url", "image_url": {"url": kf}})
+                            else:
+                                img_url = item.get("data") or item.get("url")
+                                if isinstance(img_url, str) and img_url.startswith("data:image/"):
+                                    parts.append({"type": "image_url", "image_url": {"url": img_url}})
+                        if len(parts) > 1:
+                            messages[-1]["content"] = parts
+
                     print(f"🧠 Cloud RAG Grounding: {len(snippets)} snippets injected into conversation history for '{user_input.strip()[:50]}'")
 
                     yield from stream_cloud_provider_chat(
@@ -787,6 +820,28 @@ def chat():
                     snippets=snippets if do_web_search else [],
                     current_date_str=current_date_str
                 )
+
+                # Attach image / video-keyframe multimodal parts for local Vision models (mmproj)
+                if media_attachments and messages:
+                    parts = [{"type": "text", "text": str(messages[-1].get("content") or "Describe the attached media.")}]
+                    for item in media_attachments:
+                        if not isinstance(item, dict):
+                            continue
+                        mtype = str(item.get("type") or "image").lower()
+                        if mtype == "video":
+                            kframes = item.get("keyframes") if isinstance(item.get("keyframes"), list) else []
+                            if kframes:
+                                dur = item.get("duration") or ""
+                                parts[0]["text"] += f"\n\n[Attached video '{item.get('name', 'video')}'{f' ({dur})' if dur else ''} represented by {len(kframes)} evenly-spaced keyframes.]"
+                                for kf in kframes[:6]:
+                                    if isinstance(kf, str) and kf.startswith("data:image/"):
+                                        parts.append({"type": "image_url", "image_url": {"url": kf}})
+                        else:
+                            img_url = item.get("data") or item.get("url")
+                            if isinstance(img_url, str) and img_url.startswith("data:image/"):
+                                parts.append({"type": "image_url", "image_url": {"url": img_url}})
+                    if len(parts) > 1:
+                        messages[-1]["content"] = parts
 
                 print(f"🧠 Local RAG Grounding: {len(snippets)} snippets injected into conversation history for '{user_input.strip()[:50]}'")
 

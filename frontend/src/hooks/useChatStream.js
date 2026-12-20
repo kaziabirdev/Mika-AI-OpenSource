@@ -42,7 +42,8 @@ export default function useChatStream({
     modelOverride = null,
     forcedTool = null,
     targetChatId = null,
-    updateMessagesOverride = null
+    updateMessagesOverride = null,
+    currentMediaAttachments = []
   }) => {
     const streamChatId = targetChatId || activeChatId;
     const scopedUpdateMessages = typeof updateMessagesOverride === 'function' ? updateMessagesOverride : updateMessages;
@@ -169,6 +170,14 @@ export default function useChatStream({
           });
         })()
       : (() => {
+          const formattedMedia = (Array.isArray(currentMediaAttachments) ? currentMediaAttachments : []).map(item => ({
+            type: item.type || 'image',
+            name: item.name || '',
+            mime: item.mime || '',
+            duration: item.durationLabel || '',
+            data: item.type === 'image' ? (item.dataUrl || '') : undefined,
+            keyframes: item.type === 'video' ? (item.keyframes || []) : undefined,
+          }));
           const chatPayload = { 
             message: text, 
             mode: currentMode, 
@@ -176,6 +185,7 @@ export default function useChatStream({
             useWebSearch: isWebSearchActive,
             isWebSearchAllowed: isWebSearchAllowedEff,
             file: currentFile && currentFile.data ? currentFile.data : null, 
+            media_attachments: formattedMedia.length > 0 ? formattedMedia : undefined,
             history: historyToUse,
             model: effModelId,
             modelId: effModelId,

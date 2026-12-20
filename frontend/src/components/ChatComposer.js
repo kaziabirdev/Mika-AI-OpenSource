@@ -20,10 +20,13 @@ import {
   Upload,
   Bot,
   ExternalLink,
-  AtSign
+  AtSign,
+  Eye,
+  AlertTriangle
 } from 'lucide-react';
 import useSpeechRecognition from '../hooks/useSpeechRecognition';
 import { supportsToggleableThinking, supportsBrowserAgent } from '../utils/modelCapabilities';
+import { resolveActiveModelCapabilities } from '../utils/mediaAttachments';
 import { loadCustomSkills, DEFAULT_ENABLED_TOOLS } from './SkillsHub';
 import {
   MediaModeSelectors,
@@ -94,6 +97,16 @@ export default function ChatComposer({
   setFirstFrameImage,
   lastFrameImage,
   setLastFrameImage,
+  mediaAttachments = [],
+  removeMediaAttachment = null,
+  clearMediaAttachments = null,
+  hubModelsMap = {},
+  llmDownloadStates = {},
+  syncedCloudModels = {},
+  backendKeyStatus = {},
+  apiKeys = {},
+  handleSelectLlmModel = null,
+  onOpenVisionModelHub = null,
 
   setSettingsTab,
   setIsSettingsOpen,
@@ -202,10 +215,59 @@ export default function ChatComposer({
     [activeImageModel, availableModels, activeModelId]
   );
 
+  const activeCapabilities = useMemo(
+    () => resolveActiveModelCapabilities(activeLlmModel, hubModelsMap, llmDownloadStates),
+    [activeLlmModel, hubModelsMap, llmDownloadStates]
+  );
+  const activeSupportsVision = Boolean(activeCapabilities?.vision);
+  const hasRichMediaAttached = Array.isArray(mediaAttachments) && mediaAttachments.length > 0;
+  const isMediaBlockedByTextOnlyModel = Boolean(hasRichMediaAttached && !activeSupportsVision && mode !== 'image' && mode !== 'video');
+
+  const bestAvailableVisionModel = useMemo(() => {
+    // 1. Prefer an already downloaded local Vision model
+    const localVision = Object.values(hubModelsMap || {}).find(
+      m => m && m.downloaded && (m.capabilities?.vision || m.supports_vision)
+    );
+    if (localVision) {
+      return {
+        id: localVision.id,
+        name: localVision.name || localVision.id,
+        parameters: localVision.parameters || localVision.quantization || '',
+        sizeGb: localVision.size_gb,
+        supports_vision: true,
+        capabilities: localVision.capabilities,
+        isCloud: false
+      };
+    }
+    // 2. Otherwise pick a configured Cloud Vision model (Gemini, OpenAI, Anthropic, Grok, OpenRouter)
+    const cloudOrder = ['gemini', 'openai', 'anthropic', 'grok', 'openrouter'];
+    for (const prov of cloudOrder) {
+      const hasKey = Boolean(backendKeyStatus?.[prov] || (apiKeys?.[prov] && String(apiKeys[prov]).trim()));
+      if (!hasKey) continue;
+      const list = syncedCloudModels?.[prov] || [];
+      const found = list.find(m => m && !m.isSpecialized && resolveActiveModelCapabilities(m, hubModelsMap, llmDownloadStates).vision);
+      if (found) return { ...found, isCloud: true, providerKey: prov };
+    }
+    return null;
+  }, [hubModelsMap, llmDownloadStates, syncedCloudModels, backendKeyStatus, apiKeys]);
+
+  const handleSwitchToVisionModel = useCallback(() => {
+    if (bestAvailableVisionModel && typeof handleSelectLlmModel === 'function') {
+      handleSelectLlmModel(bestAvailableVisionModel, { keepModalOpen: false });
+      return;
+    }
+    if (typeof onOpenVisionModelHub === 'function') {
+      onOpenVisionModelHub();
+    } else if (typeof setIsLlmSelectorOpen === 'function') {
+      setIsLlmSelectorOpen(true);
+    }
+  }, [bestAvailableVisionModel, handleSelectLlmModel, onOpenVisionModelHub, setIsLlmSelectorOpen]);
+
   const deepResearchActive = Boolean(isDeepResearchMode || useWebSearch || mode === 'research');
   const isMediaMode = mode === 'image' || mode === 'video' || mode === 'music';
   const isReadyToSend = Boolean(
-    input.trim() || uploadedImage || uploadedFile || selectedFile || firstFrameImage
+    !isMediaBlockedByTextOnlyModel &&
+    (input.trim() || uploadedImage || uploadedFile || selectedFile || firstFrameImage || hasRichMediaAttached)
   );
 
   // Slash command matching when typing / at start
@@ -318,30 +380,44 @@ export default function ChatComposer({
     setTimeout(() => textareaRef.current?.focus(), 20);
   }, [setInput, setMode, setUseWebSearch, onOpenSketch, internetEnabled, isBrowserToolEnabled, canUseBrowserAgent]);
 
-  // Clipboard image paste + normalized multiline text paste
+  // Direct Clipboard Paste (Ctrl+V) for images & videos + normalized multiline text paste
   const handlePaste = (e) => {
-    const items = e.clipboardData?.items;
-    if (items) {
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        if (item.type && item.type.startsWith('image/')) {
+    const clipboard = e.clipboardData;
+    const mediaFiles = [];
+
+    if (clipboard?.items && clipboard.items.length > 0) {
+      for (let i = 0; i < clipboard.items.length; i++) {
+        const item = clipboard.items[i];
+        if (item.kind === 'file' && item.type && (item.type.startsWith('image/') || item.type.startsWith('video/'))) {
           const blob = item.getAsFile();
           if (blob) {
-            e.preventDefault();
-            const ext = item.type.split('/')[1] || 'png';
-            const pastedFile = new File([blob], `pasted-image-${Date.now()}.${ext}`, {
-              type: item.type || 'image/png'
-            });
-            if (attachFile) {
-              attachFile(pastedFile);
-            }
-            return;
+            const isVid = item.type.startsWith('video/');
+            const ext = (item.type.split('/')[1] || (isVid ? 'mp4' : 'png')).replace(/[^a-z0-9]/gi, '') || (isVid ? 'mp4' : 'png');
+            const name = blob.name && blob.name !== 'image.png' ? blob.name : `pasted-${isVid ? 'video' : 'image'}-${Date.now()}-${i}.${ext}`;
+            mediaFiles.push(new File([blob], name, { type: item.type }));
           }
         }
       }
     }
 
-    const pastedText = e.clipboardData?.getData('text/plain');
+    if (mediaFiles.length === 0 && clipboard?.files && clipboard.files.length > 0) {
+      for (let i = 0; i < clipboard.files.length; i++) {
+        const f = clipboard.files[i];
+        if (f && f.type && (f.type.startsWith('image/') || f.type.startsWith('video/'))) {
+          mediaFiles.push(f);
+        }
+      }
+    }
+
+    if (mediaFiles.length > 0) {
+      e.preventDefault();
+      if (attachFile) {
+        mediaFiles.forEach(f => attachFile(f));
+      }
+      return;
+    }
+
+    const pastedText = clipboard?.getData('text/plain');
     if (!pastedText) return;
 
     if (pastedText.includes('\n')) {
@@ -396,9 +472,9 @@ export default function ChatComposer({
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
-    const file = e.dataTransfer?.files?.[0];
-    if (file && attachFile) {
-      attachFile(file);
+    const files = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
+    if (files.length > 0 && attachFile) {
+      files.forEach(f => attachFile(f));
     }
   };
 
@@ -657,7 +733,51 @@ export default function ChatComposer({
           isBrowserToolEnabled={isBrowserToolEnabled}
           canUseBrowserAgent={canUseBrowserAgent}
           internetEnabled={internetEnabled}
+          activeSupportsVision={activeSupportsVision}
         />
+
+        {/* Smart Model-Aware Vision Capability Guard Banner */}
+        <AnimatePresence>
+          {isMediaBlockedByTextOnlyModel && (
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.14 }}
+              className="mb-2 px-3.5 py-2.5 rounded-2xl bg-amber-50 dark:bg-[#231b11] border border-amber-300 dark:border-amber-700/80 shadow-md flex flex-wrap items-center justify-between gap-2.5 text-xs"
+            >
+              <div className="flex items-center gap-2 min-w-0 text-amber-950 dark:text-amber-100">
+                <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                <span className="font-medium leading-snug">
+                  Current model (<span className="font-semibold">{activeLlmModel?.name || 'Text-Only'}</span>) doesn&apos;t support images/video.
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleSwitchToVisionModel}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer"
+                >
+                  <Eye size={12} />
+                  <span>
+                    {bestAvailableVisionModel
+                      ? `Switch to ${bestAvailableVisionModel.name}`
+                      : 'Switch to Vision Model'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => clearMediaAttachments && clearMediaAttachments()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#1a1f27] hover:bg-amber-100 dark:hover:bg-[#2a2319] text-amber-900 dark:text-amber-200 border border-amber-300/80 dark:border-amber-700/60 transition-colors cursor-pointer"
+                  title="Remove attached media"
+                >
+                  <X size={12} />
+                  <span>Remove</span>
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Slash Command Menu (/) */}
         <AnimatePresence>
@@ -928,7 +1048,8 @@ export default function ChatComposer({
             type="file"
             ref={fileInputRef}
             onChange={handleFileSelect}
-            accept={(mode === 'video' || mode === 'image') ? "image/*" : ".pdf,.txt,.csv,.md,image/*"}
+            multiple={mode !== 'video' && mode !== 'image'}
+            accept={(mode === 'video' || mode === 'image') ? "image/*" : ".pdf,.txt,.csv,.md,.py,.json,.js,.ts,image/*,video/*,.mp4,.webm,.mov,.mkv"}
             className="hidden"
             disabled={isLoading}
           />
@@ -1019,6 +1140,8 @@ export default function ChatComposer({
             setFirstFrameImage={setFirstFrameImage}
             lastFrameImage={lastFrameImage}
             setLastFrameImage={setLastFrameImage}
+            mediaAttachments={mediaAttachments}
+            onRemoveMediaAttachment={removeMediaAttachment}
             isLoading={isLoading}
             onClearMode={handleClearMode}
             isMultiLine={true}

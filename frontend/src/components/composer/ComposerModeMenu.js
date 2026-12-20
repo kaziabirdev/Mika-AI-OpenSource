@@ -17,7 +17,8 @@ export default function ComposerModeMenu({
   onOpenSketch,
   isBrowserToolEnabled = true,
   canUseBrowserAgent = true,
-  internetEnabled = true
+  internetEnabled = true,
+  activeSupportsVision = true
 }) {
   const isResearchDisabled = !internetEnabled;
   const isBrowserAgentDisabled = !internetEnabled || !isBrowserToolEnabled || !canUseBrowserAgent;
@@ -42,7 +43,9 @@ export default function ComposerModeMenu({
     ? 'Upload reference image'
     : mode === 'video'
     ? 'Upload first frame'
-    : 'Upload file';
+    : activeSupportsVision
+    ? 'Upload image, video or file'
+    : 'Upload file (text-only model)';
 
   return (
     <AnimatePresence>
@@ -63,7 +66,12 @@ export default function ComposerModeMenu({
           <button
             type="button"
             disabled={isUploadDisabled}
-            title={disabledTooltip || 'Upload file (Ctrl+U)'}
+            title={
+              disabledTooltip ||
+              (activeSupportsVision
+                ? 'Upload images, videos, or documents (Ctrl+U)'
+                : 'Current model is text-only: documents (.pdf, .txt, .md, .py) work directly; images/videos will prompt to switch to a Vision model')
+            }
             onClick={() => {
               if (isUploadDisabled) return;
               setShowMenu(false);
